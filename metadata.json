@@ -1,0 +1,8 @@
+{
+  "name": "SHADOW PT — Huấn Luyện Viên Cá Nhân Tà Đạo",
+  "description": "Ứng dụng huấn luyện thể hình tại nhà không dụng cụ theo trường phái Isometric & High-Tension Calisthenics, giảm mỡ bụng, phát triển thân trên và cân bằng lệch mặt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

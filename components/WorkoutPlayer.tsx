@@ -1,0 +1,589 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Play,
+  Pause,
+  SkipForward,
+  Plus,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Mic,
+  MicOff,
+  Video,
+  CheckCircle2,
+  Sun,
+  Moon,
+  AlertTriangle,
+} from 'lucide-react';
+import type {
+  DayId,
+  ExerciseItem,
+  SessionType,
+  ShadowPtState,
+} from '@/lib/types';
+import { WEEKLY_SCHEDULE } from '@/lib/workoutData';
+import { formatTimerMmSs, getDayPlan } from '@/lib/scheduleLogic';
+import {
+  addExtraTime,
+  createInitialWorkoutState,
+  setPausedWorkout,
+  skipCurrentPhase,
+  startWorkoutEngine,
+  tickWorkoutSecond,
+  togglePauseWorkout,
+  type WorkoutEngineState,
+} from '@/lib/workoutEngine';
+import {
+  dispatchWorkoutCues,
+  primeAudioEngine,
+  stopSpeech,
+} from '@/lib/audioEngine';
+import { ExercisePoseSvg } from './ExercisePoseSvg';
+
+interface WorkoutPlayerProps {
+  selectedDayId: DayId;
+  selectedSessionType: SessionType;
+  appState: ShadowPtState;
+  onSelectSession: (dayId: DayId, sessionType: SessionType) => void;
+  onToggleSound: () => void;
+  onToggleVoice: () => void;
+  onOpenVideo: (exercise: ExerciseItem) => void;
+  onSessionCompleted: (
+    dayId: DayId,
+    sessionType: SessionType,
+    totalSeconds: number
+  ) => void;
+  onBackToToday: () => void;
+}
+
+export function WorkoutPlayer({
+  selectedDayId,
+  selectedSessionType,
+  appState,
+  onSelectSession,
+  onToggleSound,
+  onToggleVoice,
+  onOpenVideo,
+  onSessionCompleted,
+  onBackToToday,
+}: WorkoutPlayerProps) {
+  const dayPlan = getDayPlan(selectedDayId);
+  const session =
+    selectedSessionType === 'morning' ? dayPlan.morning : dayPlan.evening;
+
+  const [engine, setEngine] = useState<WorkoutEngineState>(() =>
+    createInitialWorkoutState(
+      session.exercises,
+      appState.facialTightSide,
+      appState.overloadBonusSeconds
+    )
+  );
+
+  const hasLoggedCompletionRef = useRef(false);
+  const soundEnabledRef = useRef(appState.soundEnabled);
+  const voiceEnabledRef = useRef(appState.voiceEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = appState.soundEnabled;
+    voiceEnabledRef.current = appState.voiceEnabled;
+  }, [appState.soundEnabled, appState.voiceEnabled]);
+
+  // Cleanup speech on unmount
+  useEffect(() => {
+    return () => stopSpeech();
+  }, []);
+
+  // Main 1-second hands-free countdown loop
+  useEffect(() => {
+    if (
+      engine.phase === 'idle' ||
+      engine.phase === 'complete' ||
+      engine.isPaused
+    ) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setEngine((prev) => {
+        const result = tickWorkoutSecond(prev);
+        if (result.events.length > 0) {
+          dispatchWorkoutCues(result.events, {
+            soundEnabled: soundEnabledRef.current,
+            voiceEnabled: voiceEnabledRef.current,
+          });
+        }
+        return result.state;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(intervalId);
+  }, [engine.phase, engine.isPaused]);
+
+  // Persist completed session once when phase reaches 'complete'
+  useEffect(() => {
+    if (engine.phase === 'complete' && !hasLoggedCompletionRef.current) {
+      hasLoggedCompletionRef.current = true;
+      onSessionCompleted(
+        selectedDayId,
+        selectedSessionType,
+        engine.elapsedWorkoutSeconds
+      );
+    }
+  }, [
+    engine.phase,
+    engine.elapsedWorkoutSeconds,
+    onSessionCompleted,
+    selectedDayId,
+    selectedSessionType,
+  ]);
+
+  const currentSegment = engine.segments[engine.currentSegmentIndex];
+  const nextSegment = engine.segments[engine.currentSegmentIndex + 1];
+
+  const overallProgressRatio = useMemo(() => {
+    if (engine.segments.length === 0) return 0;
+    if (engine.phase === 'complete') return 1;
+    return engine.currentSegmentIndex / engine.segments.length;
+  }, [engine.currentSegmentIndex, engine.segments.length, engine.phase]);
+
+  const phaseProgressRatio =
+    engine.phaseTotalSeconds > 0
+      ? Math.max(
+          0,
+          Math.min(1, engine.remainingSeconds / engine.phaseTotalSeconds)
+        )
+      : 0;
+
+  const handleStart = () => {
+    primeAudioEngine();
+    hasLoggedCompletionRef.current = false;
+    const result = startWorkoutEngine(engine);
+    setEngine(result.state);
+    dispatchWorkoutCues(result.events, {
+      soundEnabled: appState.soundEnabled,
+      voiceEnabled: appState.voiceEnabled,
+    });
+  };
+
+  const handleRestart = () => {
+    stopSpeech();
+    hasLoggedCompletionRef.current = false;
+    setEngine(
+      createInitialWorkoutState(
+        session.exercises,
+        appState.facialTightSide,
+        appState.overloadBonusSeconds
+      )
+    );
+  };
+
+  const handleSkip = () => {
+    primeAudioEngine();
+    const result = skipCurrentPhase(engine);
+    setEngine(result.state);
+    dispatchWorkoutCues(result.events, {
+      soundEnabled: appState.soundEnabled,
+      voiceEnabled: appState.voiceEnabled,
+    });
+  };
+
+  const handleAddTen = () => {
+    setEngine((prev) => addExtraTime(prev, 10));
+  };
+
+  const handleTogglePause = () => {
+    primeAudioEngine();
+    setEngine((prev) => togglePauseWorkout(prev));
+  };
+
+  const handleOpenVideoWhileTraining = (ex: ExerciseItem) => {
+    // Auto-pause clock when opening video guide
+    if (engine.phase !== 'idle' && engine.phase !== 'complete' && !engine.isPaused) {
+      setEngine((prev) => setPausedWorkout(prev, true));
+    }
+    onOpenVideo(ex);
+  };
+
+  const phaseMeta = (() => {
+    switch (engine.phase) {
+      case 'prepare':
+        return {
+          label: 'VÀO TƯ THẾ CHUẨN BỊ',
+          colorClass: 'text-amber-400',
+          barClass: 'bg-amber-400',
+          borderClass: 'border-amber-500/40',
+        };
+      case 'work':
+        return {
+          label: engine.isPaused ? 'ĐANG TẠM DỪNG' : 'ĐANG GỒNG GIỮ CỰC ĐẠI',
+          colorClass: engine.isPaused ? 'text-slate-300' : 'text-emerald-400',
+          barClass: 'bg-emerald-500',
+          borderClass: 'border-emerald-500/50',
+        };
+      case 'rest':
+        return {
+          label: engine.isPaused ? 'ĐANG TẠM DỪNG' : 'NGHỈ PHỤC HỒI · THỞ ĐỀU',
+          colorClass: 'text-amber-400',
+          barClass: 'bg-amber-500',
+          borderClass: 'border-amber-500/40',
+        };
+      case 'complete':
+        return {
+          label: 'HOÀN THÀNH BUỔI TẬP',
+          colorClass: 'text-emerald-400',
+          barClass: 'bg-emerald-500',
+          borderClass: 'border-emerald-500/50',
+        };
+      default:
+        return {
+          label: 'CHẾ ĐỘ PT RẢNH TAY',
+          colorClass: 'text-emerald-400',
+          barClass: 'bg-emerald-500',
+          borderClass: 'border-[#1F2937]',
+        };
+    }
+  })();
+
+  return (
+    <div className="space-y-6">
+      {/* Top Toolbar: Session Selector + Audio/Speech Controls */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1F2937] pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="player-day-select" className="sr-only">
+            Chọn ngày tập
+          </label>
+          <select
+            id="player-day-select"
+            value={selectedDayId}
+            onChange={(e) =>
+              onSelectSession(Number(e.target.value) as DayId, selectedSessionType)
+            }
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#111827] border border-[#1F2937] text-sm font-semibold text-slate-100 focus:outline-none focus:border-emerald-500"
+          >
+            {WEEKLY_SCHEDULE.map((d) => (
+              <option key={d.dayId} value={d.dayId}>
+                {d.dayName}
+              </option>
+            ))}
+          </select>
+
+          <div
+            className="inline-flex p-1 rounded-xl bg-[#111827] border border-[#1F2937]"
+            role="group"
+            aria-label="Chọn ca tập"
+          >
+            <button
+              type="button"
+              onClick={() => onSelectSession(selectedDayId, 'morning')}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                selectedSessionType === 'morning'
+                  ? 'bg-emerald-500 text-[#090D16]'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>Ca Sáng</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectSession(selectedDayId, 'evening')}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                selectedSessionType === 'evening'
+                  ? 'bg-amber-500 text-[#090D16]'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Moon className="w-3.5 h-3.5" />
+              <span>Ca Tối</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Audio & Voice Toggles */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-pressed={appState.soundEnabled}
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+              appState.soundEnabled
+                ? 'bg-[#111827] border-emerald-500/40 text-emerald-300'
+                : 'bg-[#111827] border-[#1F2937] text-slate-400'
+            }`}
+          >
+            {appState.soundEnabled ? (
+              <Volume2 className="w-4 h-4" />
+            ) : (
+              <VolumeX className="w-4 h-4" />
+            )}
+            <span>{appState.soundEnabled ? 'Âm báo: Bật' : 'Âm báo: Tắt'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleVoice}
+            aria-pressed={appState.voiceEnabled}
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+              appState.voiceEnabled
+                ? 'bg-[#111827] border-emerald-500/40 text-emerald-300'
+                : 'bg-[#111827] border-[#1F2937] text-slate-400'
+            }`}
+          >
+            {appState.voiceEnabled ? (
+              <Mic className="w-4 h-4" />
+            ) : (
+              <MicOff className="w-4 h-4" />
+            )}
+            <span>{appState.voiceEnabled ? 'Giọng PT: Bật' : 'Giọng PT: Tắt'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Hands-Free Workout HUD */}
+      {engine.phase === 'complete' ? (
+        <div className="rounded-2xl bg-[#111827] border border-emerald-500/40 p-8 text-center space-y-6">
+          <div className="mx-auto w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+            <CheckCircle2 className="w-9 h-9" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="font-display text-4xl font-bold text-slate-50">
+              Hoàn thành {session.title}
+            </h2>
+            <p className="text-sm text-slate-300 max-w-lg mx-auto">
+              Buổi tập đã được lưu vào lịch sử tiến độ và chuỗi ngày tập (Streak) của bạn. Uống thêm nước lọc và giữ tư thế cổ thẳng.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-8 py-4 border-y border-[#1F2937] text-sm">
+            <div>
+              <p className="text-xs text-slate-400">Tổng số hiệp</p>
+              <p className="font-mono text-2xl font-bold text-emerald-400 tabular-nums mt-0.5">
+                {engine.segments.length}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-400">Thời gian hoạt động</p>
+              <p className="font-mono text-2xl font-bold text-slate-100 tabular-nums mt-0.5">
+                {formatTimerMmSs(engine.elapsedWorkoutSeconds)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-400">Mức tăng tiến</p>
+              <p className="font-mono text-2xl font-bold text-amber-400 tabular-nums mt-0.5">
+                +{appState.overloadBonusSeconds}s
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={onBackToToday}
+              className="min-h-[48px] px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-bold text-sm transition-colors cursor-pointer"
+            >
+              Về trang Hôm nay
+            </button>
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="min-h-[48px] px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Tập lại từ đầu</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`rounded-2xl bg-[#111827] border ${phaseMeta.borderClass} p-5 sm:p-8 space-y-6`}
+          data-testid="workout-hud"
+          data-phase={engine.phase}
+        >
+          {/* Overall session progress bar */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span className="font-semibold text-slate-200 truncate">
+                {dayPlan.dayName} · {session.title}
+              </span>
+              <span className="font-mono tabular-nums shrink-0">
+                Hiệp {Math.min(engine.currentSegmentIndex + 1, engine.segments.length)}/{engine.segments.length}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-[#090D16] overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 transition-transform duration-300 origin-left"
+                style={{ transform: `scaleX(${overallProgressRatio})` }}
+              />
+            </div>
+          </div>
+
+          {currentSegment && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+              {/* Giant Floor-Readable Countdown Column */}
+              <div className="lg:col-span-6 flex flex-col items-center text-center space-y-4">
+                <p
+                  className={`text-sm sm:text-base font-bold tracking-wider ${phaseMeta.colorClass}`}
+                >
+                  {phaseMeta.label}
+                </p>
+
+                {/* Oversized Timer */}
+                <div
+                  className={`font-display text-[6.5rem] sm:text-[8.5rem] leading-none font-bold tabular-nums tracking-tight ${
+                    engine.phase === 'work'
+                      ? 'text-emerald-400'
+                      : engine.phase === 'rest' || engine.phase === 'prepare'
+                      ? 'text-amber-400'
+                      : 'text-slate-100'
+                  }`}
+                  data-testid="player-timer"
+                >
+                  {engine.phase === 'idle'
+                    ? formatTimerMmSs(currentSegment.holdSeconds)
+                    : formatTimerMmSs(engine.remainingSeconds)}
+                </div>
+
+                {/* Phase Bar */}
+                <div className="w-full max-w-sm h-2 rounded-full bg-[#090D16] overflow-hidden border border-[#1F2937]">
+                  <div
+                    className={`h-full ${phaseMeta.barClass} transition-transform duration-500 origin-left`}
+                    style={{
+                      transform: `scaleX(${engine.phase === 'idle' ? 1 : phaseProgressRatio})`,
+                    }}
+                  />
+                </div>
+
+                {/* Current Exercise Title & Set Info */}
+                <div className="space-y-1">
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-50">
+                    {currentSegment.exercise.nameVi}
+                    {currentSegment.side ? ` — Tay ${currentSegment.side}` : ''}
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    {currentSegment.exercise.nameEn} · Hiệp {currentSegment.setNumber}/{currentSegment.totalSets}
+                  </p>
+                </div>
+
+                {/* Hands-Free Primary & Quick Controls */}
+                <div className="w-full pt-2 flex flex-wrap items-center justify-center gap-3">
+                  {engine.phase === 'idle' ? (
+                    <button
+                      type="button"
+                      onClick={handleStart}
+                      className="w-full sm:w-auto min-h-[54px] px-8 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-bold text-base inline-flex items-center justify-center gap-2.5 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <Play className="w-5 h-5 fill-current shrink-0" />
+                      <span>Bắt đầu tập tự động</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleTogglePause}
+                        className="min-h-[48px] px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-bold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {engine.isPaused ? (
+                          <>
+                            <Play className="w-4 h-4 fill-current" />
+                            <span>Tiếp tục</span>
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="w-4 h-4 fill-current" />
+                            <span>Tạm dừng</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleAddTen}
+                        className="min-h-[48px] px-4 py-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-bold text-sm inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer tabular-nums"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>+10 giây</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleSkip}
+                        className="min-h-[48px] px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-200 font-semibold text-sm inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <SkipForward className="w-4 h-4" />
+                        <span>Bỏ qua</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleRestart}
+                        aria-label="Đặt lại buổi tập"
+                        className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl bg-[#090D16] hover:bg-slate-800 border border-[#1F2937] text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column: Posture SVG, Hack Cue, Video Guide, Up Next */}
+              <div className="lg:col-span-6 space-y-4 lg:border-l lg:border-[#1F2937] lg:pl-7">
+                <ExercisePoseSvg
+                  poseKey={currentSegment.exercise.poseKey}
+                  className="w-full h-40"
+                />
+
+                {/* Hack Cue */}
+                <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
+                  <p className="text-xs font-bold text-amber-400">
+                    Mẹo &ldquo;Tà đạo&rdquo; (Điểm cần gồng)
+                  </p>
+                  <p className="text-sm text-slate-100 leading-relaxed">
+                    {currentSegment.exercise.hackCue}
+                  </p>
+                </div>
+
+                {/* Mistakes */}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Lỗi sai cần tránh</span>
+                  </p>
+                  <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                    {currentSegment.exercise.mistakes.map((m, idx) => (
+                      <li key={idx}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Video Button (Auto-pauses workout) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1F2937]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenVideoWhileTraining(currentSegment.exercise)
+                    }
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Video className="w-4 h-4 text-emerald-400" />
+                    <span>Xem Video Chuẩn Động Tác</span>
+                  </button>
+
+                  {nextSegment && (
+                    <p className="text-xs text-slate-400 truncate max-w-full">
+                      Tiếp theo:{' '}
+                      <span className="text-slate-200 font-medium">
+                        {nextSegment.exercise.nameVi}
+                        {nextSegment.side ? ` (${nextSegment.side})` : ''}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

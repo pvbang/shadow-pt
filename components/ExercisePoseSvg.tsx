@@ -1,0 +1,341 @@
+'use client';
+
+import React from 'react';
+import type { PoseKey } from '@/lib/types';
+
+interface ExercisePoseSvgProps {
+  poseKey: PoseKey;
+  className?: string;
+}
+
+/**
+ * Minimalist technical Dark Athletic SVG posture diagrams.
+ * Uses slate-300 structural body lines, Emerald (#10B981) muscle tension zones,
+ * and Amber (#F59E0B) force direction arrows for instant form recognition.
+ */
+export function ExercisePoseSvg({ poseKey, className = 'w-full h-36' }: ExercisePoseSvgProps) {
+  const floor = (
+    <line x1="16" y1="106" x2="224" y2="106" stroke="#1F2937" strokeWidth="2" strokeLinecap="round" />
+  );
+
+  const renderPose = () => {
+    switch (poseKey) {
+      case 'stomach-vacuum':
+        return (
+          <>
+            {floor}
+            {/* Standing figure leaning slightly on hands/knees or standing tall with deep vacuum */}
+            <circle cx="115" cy="24" r="9" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M115 33 L115 56 Q106 64 115 74 L115 106" stroke="#CBD5E1" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+            {/* Arms resting on hips */}
+            <path d="M115 41 L97 54 L106 67" stroke="#CBD5E1" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M115 41 L133 54 L124 67" stroke="#CBD5E1" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Inward vacuum curve + arrows */}
+            <path d="M122 57 Q112 63 122 70" stroke="#10B981" strokeWidth="3" fill="none" strokeLinecap="round" />
+            <path d="M150 63 L127 63 M133 58 L127 63 L133 68" stroke="#F59E0B" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="155" y="67" fill="#F59E0B" fontSize="9" fontFamily="monospace">RÚT RỐN</text>
+          </>
+        );
+
+      case 'rkc-plank':
+        return (
+          <>
+            {floor}
+            {/* Head */}
+            <circle cx="62" cy="70" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            {/* Rigid straight torso & legs */}
+            <line x1="70" y1="73" x2="188" y2="85" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+            {/* Forearms on floor */}
+            <path d="M76 74 L72 104 L52 104" stroke="#CBD5E1" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Toes on floor */}
+            <line x1="188" y1="85" x2="192" y2="105" stroke="#CBD5E1" strokeWidth="3.5" strokeLinecap="round" />
+            {/* Core highlight */}
+            <line x1="102" y1="78" x2="146" y2="82" stroke="#10B981" strokeWidth="5" strokeLinecap="round" />
+            {/* Opposing isometric pull arrows */}
+            <path d="M78 96 L112 96 M106 92 L112 96 L106 100" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            <path d="M180 96 L146 96 M152 92 L146 96 L152 100" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            <text x="115" y="99" fill="#10B981" fontSize="8" fontFamily="monospace">SIẾT</text>
+          </>
+        );
+
+      case 'leg-hold-45':
+      case 'leg-flutter':
+        return (
+          <>
+            {floor}
+            {/* Supine torso pressed flat */}
+            <circle cx="52" cy="91" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <line x1="60" y1="97" x2="128" y2="101" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+            {/* Flat lower back marker */}
+            <line x1="92" y1="102" x2="124" y2="102" stroke="#10B981" strokeWidth="4" strokeLinecap="round" />
+            {/* Straight legs at 45 deg */}
+            <line x1="128" y1="101" x2="188" y2="46" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+            {poseKey === 'leg-flutter' && (
+              <line x1="128" y1="101" x2="194" y2="58" stroke="#10B981" strokeWidth="2.5" strokeDasharray="4 3" strokeLinecap="round" />
+            )}
+            {/* 45 degree arc */}
+            <path d="M155 104 A27 27 0 0 0 147 84" stroke="#F59E0B" strokeWidth="2" fill="none" />
+            <text x="160" y="98" fill="#F59E0B" fontSize="9" fontFamily="monospace">45°</text>
+            {/* Press lower back down arrow */}
+            <path d="M108 79 L108 95 M104 90 L108 95 L112 90" stroke="#10B981" strokeWidth="2" fill="none" strokeLinecap="round" />
+          </>
+        );
+
+      case 'facial-combo':
+      case 'tmj-relax':
+        return (
+          <>
+            {/* Minimalist symmetrical face & jaw alignment diagram */}
+            <line x1="120" y1="14" x2="120" y2="108" stroke="#1F2937" strokeWidth="1.5" strokeDasharray="4 4" />
+            {/* Head outline */}
+            <path d="M90 36 C90 18 150 18 150 36 L148 64 C146 82 134 94 120 96 C106 94 94 82 92 64 Z" stroke="#CBD5E1" strokeWidth="2.8" fill="none" />
+            {/* Neck / SCM lines */}
+            <path d="M104 92 L96 110 M136 92 L144 110" stroke="#CBD5E1" strokeWidth="2.5" strokeLinecap="round" />
+            {/* Masseter / jaw focus circles */}
+            <circle cx="96" cy="72" r="8" stroke="#F59E0B" strokeWidth="2" strokeDasharray="3 2" fill="#F59E0B" fillOpacity="0.12" />
+            <circle cx="144" cy="72" r="8" stroke="#10B981" strokeWidth="2" fill="#10B981" fillOpacity="0.12" />
+            {/* Cheek lifter / chin tuck arrows */}
+            <path d="M148 56 L148 44 M144 48 L148 44 L152 48" stroke="#10B981" strokeWidth="2" fill="none" strokeLinecap="round" />
+            <path d="M72 72 L86 72 M82 68 L86 72 L82 76" stroke="#F59E0B" strokeWidth="2" fill="none" strokeLinecap="round" />
+            <text x="26" y="75" fill="#F59E0B" fontSize="8" fontFamily="monospace">NHẢ CƠ CẮN</text>
+            <text x="160" y="54" fill="#10B981" fontSize="8" fontFamily="monospace">NÂNG MÁ</text>
+          </>
+        );
+
+      case 'bottom-pushup':
+      case 'mid-pushup': {
+        const chestY = poseKey === 'bottom-pushup' ? 92 : 76;
+        return (
+          <>
+            {floor}
+            <circle cx="56" cy={chestY - 5} r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <line x1="65" y1={chestY} x2="188" y2={poseKey === 'bottom-pushup' ? 98 : 92} stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+            {/* Bent arm */}
+            <path d={`M84 ${chestY + 1} L96 ${chestY - 12} L88 105`} stroke="#10B981" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Toe support */}
+            <line x1="188" y1={poseKey === 'bottom-pushup' ? 98 : 92} x2="192" y2="105" stroke="#CBD5E1" strokeWidth="3.5" strokeLinecap="round" />
+            {/* Clearance indicator */}
+            <path d={`M108 ${chestY + 4} L108 104`} stroke="#F59E0B" strokeWidth="2" strokeDasharray="2 2" />
+            <text x="114" y="102" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">
+              {poseKey === 'bottom-pushup' ? '3 CM' : 'GÓC 90°'}
+            </text>
+          </>
+        );
+      }
+
+      case 'prayer-press':
+        return (
+          <>
+            {/* Torso front view */}
+            <circle cx="120" cy="24" r="9" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M96 42 L144 42 L138 104 L102 104 Z" stroke="#CBD5E1" strokeWidth="2.5" fill="none" strokeLinejoin="round" />
+            {/* Arms bent in prayer press */}
+            <path d="M96 46 L76 68 L116 66" stroke="#CBD5E1" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M144 46 L164 68 L124 66" stroke="#CBD5E1" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Pressed palms center */}
+            <line x1="120" y1="54" x2="120" y2="74" stroke="#10B981" strokeWidth="4" strokeLinecap="round" />
+            {/* Opposing press arrows */}
+            <path d="M84 60 L110 60 M105 56 L110 60 L105 64" stroke="#F59E0B" strokeWidth="2.3" fill="none" strokeLinecap="round" />
+            <path d="M156 60 L130 60 M135 56 L130 60 L135 64" stroke="#F59E0B" strokeWidth="2.3" fill="none" strokeLinecap="round" />
+            <text x="98" y="92" fill="#10B981" fontSize="8.5" fontFamily="monospace">ÉP 100%</text>
+          </>
+        );
+
+      case 'supine-elbow-press':
+        return (
+          <>
+            {floor}
+            {/* Supine upper back lifted by elbows pressing floor */}
+            <circle cx="62" cy="70" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M70 76 L118 96 L150 74 L178 105" stroke="#CBD5E1" strokeWidth="3.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Elbow driving down into floor */}
+            <path d="M84 82 L84 104 L76 88" stroke="#10B981" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Force arrows */}
+            <path d="M84 52 L84 72 M80 57 L84 52 L88 57" stroke="#10B981" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            <path d="M100 88 L100 103 M96 98 L100 103 L104 98" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            <text x="108" y="64" fill="#10B981" fontSize="8" fontFamily="monospace">NÂNG LƯNG</text>
+          </>
+        );
+
+      case 'bicep-self-resist':
+      case 'hammer-self-resist':
+      case 'bicep-tricep-superset':
+        return (
+          <>
+            {/* Upper arm + 90-degree forearm with opposing self-resistance arrows */}
+            <circle cx="96" cy="24" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <line x1="96" y1="33" x2="96" y2="104" stroke="#CBD5E1" strokeWidth="3" strokeLinecap="round" />
+            {/* Working arm at 90 deg */}
+            <path d="M96 42 L96 74 L144 74" stroke="#10B981" strokeWidth="4.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Resisting opposite arm pressing down on wrist */}
+            <path d="M96 46 L128 54 L142 70" stroke="#CBD5E1" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Opposing force arrows */}
+            <path d="M156 54 L156 71 M152 66 L156 71 L160 66" stroke="#F59E0B" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+            <path d="M156 96 L156 78 M152 83 L156 78 L160 83" stroke="#10B981" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+            <text x="166" y="76" fill="#F59E0B" fontSize="8" fontFamily="monospace">
+              {poseKey === 'hammer-self-resist'
+                ? 'KIỂU BÚA'
+                : poseKey === 'bicep-tricep-superset'
+                ? 'KÉO/ĐẨY'
+                : 'ĐÈ 100%'}
+            </text>
+          </>
+        );
+
+      case 'hollow-body':
+        return (
+          <>
+            {floor}
+            {/* Banana curved hollow hold */}
+            <circle cx="72" cy="76" r="7.5" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            {/* Arms extended overhead */}
+            <line x1="78" y1="80" x2="40" y2="62" stroke="#CBD5E1" strokeWidth="3.2" strokeLinecap="round" />
+            {/* Curved torso + legs */}
+            <path d="M78 82 Q120 108 194 74" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            {/* Core anchor */}
+            <path d="M102 95 Q120 101 138 96" stroke="#10B981" strokeWidth="5" fill="none" strokeLinecap="round" />
+            <path d="M120 74 L120 92 M116 87 L120 92 L124 87" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            <text x="100" y="68" fill="#10B981" fontSize="8" fontFamily="monospace">DÁN LƯNG</text>
+          </>
+        );
+
+      case 'pseudo-planche':
+        return (
+          <>
+            {floor}
+            {/* Forward leaning plank */}
+            <circle cx="56" cy="54" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <line x1="64" y1="58" x2="188" y2="96" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+            {/* Straight arms angled backward because shoulders lean forward */}
+            <line x1="78" y1="62" x2="104" y2="105" stroke="#10B981" strokeWidth="3.8" strokeLinecap="round" />
+            <line x1="188" y1="96" x2="196" y2="105" stroke="#CBD5E1" strokeWidth="3.5" strokeLinecap="round" />
+            {/* Forward lean vector */}
+            <path d="M106 44 L76 44 M82 40 L76 44 L82 48" stroke="#F59E0B" strokeWidth="2.3" fill="none" strokeLinecap="round" />
+            <text x="110" y="47" fill="#F59E0B" fontSize="8" fontFamily="monospace">ĐỔ VAI TRƯỚC</text>
+          </>
+        );
+
+      case 'pike-hold':
+        return (
+          <>
+            {floor}
+            {/* Inverted V pike */}
+            <path d="M74 105 L82 82 L126 36 L176 105" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="88" cy="78" r="7.5" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            {/* Shoulders tension */}
+            <circle cx="86" cy="74" r="14" stroke="#10B981" strokeWidth="2" strokeDasharray="3 2" fill="#10B981" fillOpacity="0.12" />
+            <path d="M108 50 L92 68 M92 62 L92 68 L98 67" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            <text x="136" y="42" fill="#F59E0B" fontSize="8" fontFamily="monospace">CHỮ V NGƯỢC</text>
+          </>
+        );
+
+      case 'prone-ytw':
+        return (
+          <>
+            {floor}
+            {/* Prone torso with arms lifted */}
+            <circle cx="64" cy="84" r="7.5" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M72 89 Q110 102 192 102" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            {/* Lifted arms in Y-T-W motion */}
+            <line x1="84" y1="92" x2="46" y2="62" stroke="#10B981" strokeWidth="3.5" strokeLinecap="round" />
+            <line x1="84" y1="92" x2="88" y2="64" stroke="#F59E0B" strokeWidth="2.2" strokeDasharray="3 2" strokeLinecap="round" />
+            <text x="108" y="68" fill="#10B981" fontSize="9" fontFamily="monospace">Y → T → W</text>
+            <path d="M56 76 L56 58 M52 63 L56 58 L60 63" stroke="#F59E0B" strokeWidth="2" fill="none" strokeLinecap="round" />
+          </>
+        );
+
+      case 'v-sit':
+        return (
+          <>
+            {floor}
+            {/* V-Sit balanced on glutes */}
+            <circle cx="72" cy="48" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M78 56 L116 102 L176 46" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Arms forward parallel to floor */}
+            <line x1="88" y1="68" x2="146" y2="68" stroke="#10B981" strokeWidth="3.2" strokeLinecap="round" />
+            {/* Core highlight */}
+            <circle cx="116" cy="92" r="11" stroke="#F59E0B" strokeWidth="2" strokeDasharray="3 2" fill="#F59E0B" fillOpacity="0.1" />
+            <text x="132" y="96" fill="#F59E0B" fontSize="8" fontFamily="monospace">SIẾT 6 MÚI</text>
+          </>
+        );
+
+      case 'wall-sit':
+        return (
+          <>
+            {floor}
+            {/* Wall on left */}
+            <line x1="76" y1="16" x2="76" y2="106" stroke="#334155" strokeWidth="4" strokeLinecap="round" />
+            {/* Seated against wall */}
+            <circle cx="88" cy="30" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M84 39 L84 74 L132 74 L132 105" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Quad tension */}
+            <line x1="88" y1="74" x2="128" y2="74" stroke="#10B981" strokeWidth="5" strokeLinecap="round" />
+            <text x="142" y="78" fill="#F59E0B" fontSize="9" fontFamily="monospace">GÓC 90°</text>
+          </>
+        );
+
+      case 'slow-climber':
+        return (
+          <>
+            {floor}
+            {/* High plank with one knee tucked tight to chest */}
+            <circle cx="58" cy="58" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <line x1="66" y1="62" x2="188" y2="102" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+            <line x1="78" y1="66" x2="76" y2="105" stroke="#CBD5E1" strokeWidth="3.5" strokeLinecap="round" />
+            {/* Tucked knee */}
+            <path d="M132 84 L96 86 L120 100" stroke="#10B981" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Pause 3s marker */}
+            <text x="90" y="54" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">GIỮ 3 GIÂY</text>
+          </>
+        );
+
+      case 'reverse-plank':
+        return (
+          <>
+            {floor}
+            {/* Facing up reverse plank */}
+            <circle cx="56" cy="56" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <line x1="64" y1="62" x2="192" y2="102" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+            {/* Supporting straight arm */}
+            <line x1="78" y1="67" x2="70" y2="105" stroke="#CBD5E1" strokeWidth="3.5" strokeLinecap="round" />
+            {/* Glute/hip push upward arrow */}
+            <path d="M126 100 L126 84 M122 89 L126 84 L130 89" stroke="#10B981" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+            <text x="112" y="64" fill="#10B981" fontSize="8" fontFamily="monospace">ĐẨY HÔNG CAO</text>
+          </>
+        );
+
+      case 'full-stretch':
+      default:
+        return (
+          <>
+            {floor}
+            {/* Child pose / decompression stretch */}
+            <circle cx="88" cy="92" r="7.5" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M44 103 L96 90 Q138 78 164 98 L138 104" stroke="#CBD5E1" strokeWidth="3.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M56 80 L40 80 M45 76 L40 80 L45 84" stroke="#10B981" strokeWidth="2" fill="none" strokeLinecap="round" />
+            <text x="64" y="72" fill="#10B981" fontSize="8" fontFamily="monospace">GIÃN CỘT SỐNG</text>
+          </>
+        );
+    }
+  };
+
+  return (
+    <div className={`relative rounded-xl bg-[#0B1120] border border-[#1F2937] flex items-center justify-center overflow-hidden ${className}`}>
+      <svg
+        viewBox="0 0 240 120"
+        className="w-full h-full max-h-40"
+        role="img"
+        aria-label={`Minh họa tư thế ${poseKey}`}
+      >
+        {/* Subtle technical grid */}
+        <defs>
+          <pattern id={`grid-${poseKey}`} width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1E293B" strokeWidth="0.6" strokeOpacity="0.45" />
+          </pattern>
+        </defs>
+        <rect width="240" height="120" fill={`url(#grid-${poseKey})`} />
+        {renderPose()}
+      </svg>
+    </div>
+  );
+}
