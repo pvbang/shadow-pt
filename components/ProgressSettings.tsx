@@ -20,6 +20,10 @@ import {
   VolumeX,
   Mic,
   MicOff,
+  Copy,
+  Share2,
+  ClipboardPaste,
+  ShieldCheck,
 } from 'lucide-react';
 import type { BodyMetricEntry, FacialTightSide, ShadowPtState } from '@/lib/types';
 import {
@@ -31,8 +35,12 @@ import {
 } from '@/lib/scheduleLogic';
 import { isValidDateKey } from '@/lib/progressCalendar';
 import {
+  decodeBackupCode,
+  encodeBackupCode,
   exportShadowPtStateJson,
+  getLastBackupAt,
   importShadowPtStateJson,
+  setLastBackupAt,
 } from '@/lib/storage';
 import { useClientNowMs } from '@/lib/useClientNow';
 import { ProgressChartSvg } from './ProgressChartSvg';
@@ -76,6 +84,13 @@ export function ProgressSettings({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [backupMessage, setBackupMessage] = useState('');
   const [backupError, setBackupError] = useState('');
+  const [generatedBackup, setGeneratedBackup] = useState<{
+    code: string;
+    snapshot: string;
+  } | null>(null);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [restoreCodeInput, setRestoreCodeInput] = useState('');
+  const [restoring, setRestoring] = useState(false);
 
   const [profileHeightOverride, setProfileHeightOverride] = useState<string | null>(null);
   const [profileWeightOverride, setProfileWeightOverride] = useState<string | null>(null);
@@ -97,6 +112,24 @@ export function ProgressSettings({
       : { min: 0, max: 0 };
   const nowMs = useClientNowMs();
   const todayKey = nowMs !== null ? getDateKey(new Date(nowMs)) : '2026-12-31';
+  const lastBackupAt = nowMs !== null ? getLastBackupAt() : null;
+  const lastBackupLabel = lastBackupAt
+    ? new Date(lastBackupAt).toLocaleString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    : null;
+  // Only show the generated code while it still matches the current state;
+  // any later edit hides it so an outdated code can never be copied by mistake.
+  const currentStateSnapshot = JSON.stringify(appState);
+  const backupCode =
+    generatedBackup && generatedBackup.snapshot === currentStateSnapshot
+      ? generatedBackup.code
+      : '';
+  const backupCodeOutdated = Boolean(generatedBackup && !backupCode);
 
   const [chartMetric, setChartMetric] = useState<'waistCm' | 'weightKg'>('waistCm');
   const [dateOverride, setDateOverride] = useState<string | null>(null);
@@ -183,6 +216,12 @@ export function ProgressSettings({
     (s) => s.isMakeup || (s.forDate && s.forDate !== s.date)
   ).length;
 
+  const markBackupDone = () => {
+    const iso = new Date().toISOString();
+    setLastBackupAt(iso);
+    return iso;
+  };
+
   const handleExportBackup = () => {
     try {
       const json = exportShadowPtStateJson(appState);
@@ -195,11 +234,117 @@ export function ProgressSettings({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      markBackupDone();
       setBackupError('');
-      setBackupMessage('Đã tạo tệp sao lưu JSON trong thư mục Tải xuống.');
+      setBackupMessage(
+        'Đã tạo tệp sao lưu JSON trong thư mục Tải xuống — hãy lưu tệp vào Google Drive / Ghi chú / Zalo để dùng khi đổi máy.'
+      );
     } catch {
       setBackupMessage('');
       setBackupError('Không thể tạo tệp sao lưu trên trình duyệt này.');
+    }
+  };
+
+  const handleCopyBackupCode = async () => {
+    try {
+      const snapshot = JSON.stringify(appState);
+      const code = await encodeBackupCode(appState);
+      setGeneratedBackup({ code, snapshot });
+      setBackupError('');
+      try {
+        await navigator.clipboard.writeText(code);
+        markBackupDone();
+        setBackupMessage(
+          `Đã sao chép mã sao lưu (${code.length.toLocaleString('vi-VN')} ký tự). Hãy dán vào Ghi chú / Zalo / Google Drive để dành — trên máy mới chỉ cần dán lại vào “Khôi phục từ mã”.`
+        );
+      } catch {
+        setBackupMessage(
+          'Mã sao lưu đã tạo bên dưới. Bấm vào ô mã, sao chép thủ công (Ctrl/Cmd + C) — khi bạn sao chép xong app sẽ ghi nhận đã sao lưu.'
+        );
+      }
+    } catch {
+      setBackupMessage('');
+      setBackupError('Không thể tạo mã sao lưu trên trình duyệt này. Hãy thử xuất tệp JSON.');
+    }
+  };
+
+  const handleManualCodeCopy = () => {
+    if (!backupCode) return;
+    markBackupDone();
+    setBackupError('');
+    setBackupMessage(
+      'Đã sao chép mã sao lưu — hãy lưu vào Ghi chú / Zalo / Google Drive để dùng khi đổi máy.'
+    );
+  };
+
+  const handleShareBackup = async () => {
+    try {
+      const snapshot = JSON.stringify(appState);
+      const code = await encodeBackupCode(appState);
+      setGeneratedBackup({ code, snapshot });
+      setBackupError('');
+      let shared = false;
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: 'SHADOW PT — mã sao lưu tiến độ',
+            text: code,
+          });
+          shared = true;
+          markBackupDone();
+          setBackupMessage(
+            'Đã mở bảng chia sẻ — chọn Ghi chú / Google Drive / Zalo để lưu mã sao lưu này.'
+          );
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          // Share unavailable in this context (desktop/unsupported) → fall back to clipboard.
+        }
+      }
+      if (!shared) {
+        try {
+          await navigator.clipboard.writeText(code);
+          markBackupDone();
+          setBackupMessage(
+            'Đã sao chép mã sao lưu (trình duyệt không hỗ trợ bảng chia sẻ) — hãy dán vào Ghi chú / Zalo / Google Drive để dành.'
+          );
+        } catch {
+          setBackupMessage(
+            'Trình duyệt không hỗ trợ bảng chia sẻ — mã đã hiện bên dưới, hãy bấm vào ô mã và sao chép thủ công.'
+          );
+        }
+      }
+    } catch {
+      setBackupMessage('');
+      setBackupError('Không thể tạo mã sao lưu để chia sẻ trên trình duyệt này.');
+    }
+  };
+
+  const handleRestoreFromCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (restoring) return;
+    setRestoring(true);
+    try {
+      const imported = await decodeBackupCode(restoreCodeInput);
+      const confirmed = window.confirm(
+        'Khôi phục từ mã sẽ thay thế toàn bộ tiến độ hiện tại trên máy này. Bạn có chắc muốn tiếp tục?'
+      );
+      if (!confirmed) return;
+      onImportState(imported);
+      markBackupDone();
+      setGeneratedBackup(null);
+      setRestoreCodeInput('');
+      setRestoreOpen(false);
+      setBackupError('');
+      setBackupMessage(
+        `Đã khôi phục tiến độ: ${imported.completedSessions.length} buổi tập, ${imported.bodyMetrics.length} số đo, chuỗi thói quen đã lưu.`
+      );
+    } catch (err) {
+      setBackupMessage('');
+      setBackupError(
+        err instanceof Error ? err.message : 'Không đọc được mã sao lưu.'
+      );
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -215,6 +360,8 @@ export function ProgressSettings({
       );
       if (!confirmed) return;
       onImportState(imported);
+      markBackupDone();
+      setGeneratedBackup(null);
       setBackupError('');
       setBackupMessage(
         `Đã khôi phục bản sao: ${imported.completedSessions.length} buổi tập, ${imported.bodyMetrics.length} số đo.`
@@ -325,10 +472,17 @@ export function ProgressSettings({
         <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1F2937] p-6 space-y-5">
           <div className="space-y-1">
             <h2 className="font-display text-2xl font-bold text-slate-50">
-              Cá Nhân Hóa &ldquo;Cải Thiện Lệch Mặt&rdquo;
+              Cá Nhân Hóa Mặt – Dáng (Lệch Mặt &amp; Cổ – Vai)
             </h2>
             <p className="text-sm text-slate-300">
-              Bên mặt nào đang to hoặc cơ hàm cứng hơn?
+              Bên mặt nào đang to hơn hoặc cơ hàm cứng hơn? (Bạn hay nhai bên nào?)
+            </p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Bạn cho biết trước đây hay nhai bên trái nên máy mới đã mặc định chọn{' '}
+              <strong className="text-slate-200">Bên Trái</strong>. Nếu máy này đang để
+              “Chưa rõ”, hãy bấm <strong className="text-slate-200">Bên Trái</strong> một
+              lần; khi chọn bên, hướng dẫn nhả cơ cắn – thái dương, kích hoạt gò má và
+              nhai lại sẽ tự đổi theo.
             </p>
           </div>
 
@@ -866,32 +1020,60 @@ export function ProgressSettings({
           <div className="space-y-1">
             <h2 className="font-display text-2xl font-bold text-slate-50 flex items-center gap-2">
               <Database className="w-5 h-5 text-emerald-400" />
-              <span>Sao Lưu &amp; Khôi Phục Tiến Độ</span>
+              <span>Sao Lưu &amp; Chuyển Máy (Không Mất Tiến Độ)</span>
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Toàn bộ tiến độ được lưu tự động trong trình duyệt (localStorage +
-              bản sao lưu dự phòng) và app hoạt động offline sau lần mở đầu tiên.
-              Để không mất dữ liệu khi đổi máy hoặc xóa dữ liệu trình duyệt, hãy
-              xuất tệp JSON định kỳ (mỗi 1–2 tuần).
+              Tiến độ được lưu tự động ngay trên máy (localStorage + bản sao lưu dự
+              phòng) nên <strong className="text-slate-300">cập nhật app không làm mất tiến độ</strong>.
+              Khi đổi điện thoại hoặc xóa dữ liệu trình duyệt, hãy dùng một trong hai cách
+              bên dưới để mang tiến độ sang máy mới — không cần tài khoản hay máy chủ.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="rounded-xl bg-[#090D16] border border-emerald-500/25 p-3.5 space-y-1.5">
+            <p className="text-xs font-semibold text-emerald-300">
+              Cách chuyển sang điện thoại mới (khuyên dùng)
+            </p>
+            <ol className="text-[11px] text-slate-300 leading-relaxed list-decimal pl-4 space-y-1">
+              <li>Trên máy cũ: bấm <strong className="text-slate-100">Sao chép mã sao lưu</strong> (hoặc Chia sẻ / Xuất tệp JSON) rồi lưu vào Google Drive, Ghi chú hoặc Zalo.</li>
+              <li>Trên máy mới: mở app, vào tab này, bấm <strong className="text-slate-100">Khôi phục từ mã</strong> (hoặc Nhập tệp JSON) và dán mã đã lưu.</li>
+              <li>Số buổi tập, chuỗi thói quen, số đo, cài đặt mặt – dáng và video đã ghim sẽ trở lại nguyên vẹn.</li>
+            </ol>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={handleExportBackup}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              onClick={handleCopyBackupCode}
+              className="min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4" />
-              <span>Xuất bản sao (JSON)</span>
+              <Copy className="w-4 h-4" />
+              <span>Sao chép mã sao lưu</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleShareBackup}
+              className="min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 text-sky-400" />
+              <span>Chia sẻ / lưu vào ứng dụng khác</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRestoreOpen((prev) => !prev)}
+              aria-expanded={restoreOpen}
+              className="min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <ClipboardPaste className="w-4 h-4 text-amber-400" />
+              <span>{restoreOpen ? 'Đóng ô khôi phục' : 'Khôi phục từ mã'}</span>
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Upload className="w-4 h-4 text-amber-400" />
-              <span>Nhập bản sao đã lưu</span>
+              <span>Nhập tệp JSON</span>
             </button>
             <input
               ref={fileInputRef}
@@ -902,6 +1084,82 @@ export function ProgressSettings({
               aria-label="Chọn tệp sao lưu JSON"
             />
           </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#090D16] hover:bg-slate-800 border border-[#1F2937] text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-emerald-400" />
+              <span>Xuất tệp JSON dự phòng</span>
+            </button>
+            <span className="text-[11px] text-slate-500 inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
+              {lastBackupLabel
+                ? `Lần sao lưu gần nhất: ${lastBackupLabel}`
+                : 'Chưa sao lưu lần nào — hãy tạo mã hoặc tệp dự phòng.'}
+            </span>
+          </div>
+
+          {backupCodeOutdated && (
+            <p className="text-[11px] text-amber-300 leading-relaxed" role="status">
+              Tiến độ đã thay đổi sau lần tạo mã trước — mã cũ đã được ẩn để tránh sao chép nhầm.
+              Hãy bấm <strong className="text-slate-100">Sao chép mã sao lưu</strong> để tạo mã mới trước khi chuyển máy.
+            </p>
+          )}
+
+          {backupCode && (
+            <div className="space-y-1.5">
+              <label htmlFor="backup-code-output" className="block text-[11px] font-semibold text-slate-300">
+                Mã sao lưu của bạn (bấm vào ô để chọn toàn bộ; chỉ lưu ở nơi riêng tư)
+              </label>
+              <textarea
+                id="backup-code-output"
+                readOnly
+                value={backupCode}
+                onClick={(e) => e.currentTarget.select()}
+                onCopy={handleManualCodeCopy}
+                rows={3}
+                aria-label="Mã sao lưu tiến độ"
+                className="w-full rounded-xl bg-[#090D16] border border-[#1F2937] p-3 text-[10px] font-mono text-slate-300 break-all focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          )}
+
+          {restoreOpen && (
+            <form
+              onSubmit={handleRestoreFromCode}
+              className="rounded-xl bg-[#090D16] border border-amber-500/30 p-3.5 space-y-2.5"
+            >
+              <label htmlFor="restore-code-input" className="block text-xs font-semibold text-amber-300">
+                Dán mã sao lưu (SPT1Z... / SPT1...) hoặc nội dung JSON đã sao lưu
+              </label>
+              <textarea
+                id="restore-code-input"
+                value={restoreCodeInput}
+                onChange={(e) => {
+                  setRestoreCodeInput(e.target.value);
+                  if (backupError) setBackupError('');
+                }}
+                rows={4}
+                placeholder="Dán mã bắt đầu bằng SPT1Z. hoặc SPT1. (hoặc toàn bộ JSON backup)"
+                className="w-full rounded-xl bg-[#111827] border border-[#1F2937] p-3 text-xs font-mono text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+              />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={restoring || !restoreCodeInput.trim()}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#090D16] text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {restoring ? 'Đang khôi phục...' : 'Khôi phục tiến độ'}
+                </button>
+                <span className="text-[11px] text-slate-400 leading-relaxed">
+                  Thao tác này thay thế tiến độ hiện tại trên máy này (sẽ hỏi xác nhận trước).
+                </span>
+              </div>
+            </form>
+          )}
 
           {backupMessage && (
             <p className="flex items-start gap-2 text-xs text-emerald-400" role="status">

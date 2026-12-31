@@ -45,7 +45,11 @@ export type PoseKey =
   | 'side-plank'
   | 'dead-bug'
   | 'split-squat'
-  | 'lateral-raise';
+  | 'lateral-raise'
+  | 'posture-wall'
+  | 'neck-stretch'
+  | 'temple-massage'
+  | 'eye-relax';
 
 export interface ExerciseItem {
   id: string;
@@ -59,8 +63,10 @@ export interface ExerciseItem {
   sets: number;
   restSeconds: number;
   perSide?: boolean;
+  /** Unit used for per-side labels ("mỗi tay", "mỗi chân", "mỗi bên"). Defaults to 'bên'. */
+  sideUnit?: 'tay' | 'chân' | 'bên';
   isFacial?: boolean;
-  facialVariant?: 'morning' | 'evening' | 'deep';
+  facialVariant?: 'morning' | 'evening' | 'deep' | 'temporalis';
   isMaxHold?: boolean;
   hackCue: string;
   mistakes: string[];
@@ -72,6 +78,9 @@ export interface ExerciseItem {
   defaultVideoId?: string;
   /** Human-readable label of the preset video (author + title). */
   videoTitle?: string;
+  /** Verified Vietnamese-language tutorial; played first when present. */
+  videoViId?: string;
+  videoViTitle?: string;
   /** Why this exercise earns its place in the plan. */
   benefit?: string;
   /** How to breathe while holding. */
@@ -110,7 +119,7 @@ export interface DayPlan {
 
 export type HabitCategory =
   | 'Bụng phẳng'
-  | 'Lệch mặt'
+  | 'Mặt & Tư thế'
   | 'Dinh dưỡng'
   | 'Vận động'
   | 'Phục hồi';
@@ -165,7 +174,7 @@ export type KnowledgeCategory =
   | 'Nguyên lý tập'
   | 'Dinh dưỡng'
   | 'Vận động hằng ngày'
-  | 'Lệch mặt'
+  | 'Mặt & Tư thế'
   | 'Core kiểm soát'
   | 'Quy tắc lịch & tập bù'
   | 'Phục hồi & An toàn'

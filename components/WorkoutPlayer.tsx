@@ -33,6 +33,7 @@ import type {
 import { WEEKLY_SCHEDULE } from '@/lib/workoutData';
 import {
   estimateSessionMinutes,
+  formatSideLabel,
   formatTimerMmSs,
   getDateKey,
   getDayPlan,
@@ -586,7 +587,9 @@ export function WorkoutPlayer({
                 <div className="space-y-1">
                   <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-50 text-balance">
                     {currentSegment.exercise.nameVi}
-                    {currentSegment.side ? ` — Tay ${currentSegment.side}` : ''}
+                    {currentSegment.side
+                      ? ` — ${formatSideLabel(currentSegment.exercise, currentSegment.side)}`
+                      : ''}
                   </h2>
                   <p className="text-xs text-slate-400">
                     {currentSegment.exercise.nameEn} · Hiệp {currentSegment.setNumber}/
@@ -795,7 +798,9 @@ export function WorkoutPlayer({
                       Tiếp theo:{' '}
                       <span className="text-slate-200 font-medium">
                         {nextSegment.exercise.nameVi}
-                        {nextSegment.side ? ` (${nextSegment.side})` : ''}
+                        {nextSegment.side
+                          ? ` (${formatSideLabel(nextSegment.exercise, nextSegment.side)})`
+                          : ''}
                       </span>
                     </p>
                   )}

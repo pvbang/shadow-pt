@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   RotateCcw,
   Lightbulb,
+  Database,
 } from 'lucide-react';
 import type {
   DayId,
@@ -26,7 +27,7 @@ import type {
   SessionType,
   ShadowPtState,
 } from '@/lib/types';
-import { DAILY_HABITS } from '@/lib/workoutData';
+import { getDailyHabits } from '@/lib/workoutData';
 import {
   calculateBmi,
   calculateStreak,
@@ -44,6 +45,7 @@ import {
 } from '@/lib/scheduleLogic';
 import { getTodayMakeupBanner } from '@/lib/progressCalendar';
 import { DAILY_TIPS } from '@/lib/knowledgeData';
+import { getLastBackupAt, shouldRemindBackup } from '@/lib/storage';
 import { useClientNowMs } from '@/lib/useClientNow';
 
 interface TodayDashboardProps {
@@ -53,6 +55,7 @@ interface TodayDashboardProps {
   onOpenVideo: (exercise: ExerciseItem) => void;
   onGoToSchedule: () => void;
   onGoToKnowledge: () => void;
+  onGoToProgress: () => void;
 }
 
 export function TodayDashboard({
@@ -62,6 +65,7 @@ export function TodayDashboard({
   onOpenVideo,
   onGoToSchedule,
   onGoToKnowledge,
+  onGoToProgress,
 }: TodayDashboardProps) {
   const nowMs = useClientNowMs();
   const now = nowMs !== null ? new Date(nowMs) : null;
@@ -105,6 +109,9 @@ export function TodayDashboard({
   );
 
   const facialDirective = getFacialDynamicDirective(appState.facialTightSide);
+  const dailyHabits = getDailyHabits(appState.facialTightSide);
+  const lastBackupAt = nowMs !== null ? getLastBackupAt() : null;
+  const backupReminder = nowMs !== null && shouldRemindBackup(lastBackupAt, nowMs);
 
   const sortedMetrics = [...appState.bodyMetrics].sort((a, b) =>
     a.date.localeCompare(b.date)
@@ -172,6 +179,38 @@ export function TodayDashboard({
           </span>
         </div>
       </header>
+
+      {/* Backup reminder: localStorage is device-local; changing phones requires a backup code/file */}
+      {backupReminder && (
+        <section
+          aria-label="Nhắc sao lưu tiến độ"
+          className="rounded-2xl bg-sky-500/10 border border-sky-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0">
+              <Database className="w-4 h-4" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-sky-100">
+                Sao lưu tiến độ để đổi điện thoại không mất dữ liệu
+              </p>
+              <p className="text-xs text-sky-100/75 leading-relaxed">
+                {lastBackupAt
+                  ? 'Lần sao lưu gần nhất đã quá 7 ngày. Tạo mã sao lưu mới hoặc lưu tệp JSON vào Google Drive / Ghi chú.'
+                  : 'Tiến độ đang lưu trên máy này. Hãy tạo mã sao lưu (SPT1...) hoặc tệp JSON và cất vào Google Drive / Ghi chú / Zalo để khôi phục khi đổi máy.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onGoToProgress}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#090D16] text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer"
+          >
+            <span>Sao lưu ngay</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </section>
+      )}
 
       {/* Makeup reminder banner (missed recent session or soft reset) */}
       {makeupBanner && makeupBanner.kind === 'makeup' && (
@@ -424,7 +463,7 @@ export function TodayDashboard({
           <div className="pt-4 border-t border-[#1F2937] space-y-1">
             <p className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5" />
-              <span>Chiến thuật lệch mặt đang áp dụng</span>
+              <span>Chiến thuật mặt – dáng đang áp dụng</span>
             </p>
             <p className="text-xs text-slate-300 leading-relaxed">
               {facialDirective.shortSummary}
@@ -484,11 +523,11 @@ export function TodayDashboard({
               <span>Checklist Thói Quen Tà Đạo Hằng Ngày</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Thực hiện đủ {DAILY_HABITS.length} nguyên tắc để giảm mỡ bụng tối đa và ngăn lệch mặt quay lại.
+              Thực hiện đủ {dailyHabits.length} nguyên tắc để giảm mỡ bụng tối đa, cân mặt và giữ dáng đứng thẳng.
             </p>
           </div>
           <div className="text-sm font-mono font-bold tabular-nums text-emerald-400">
-            {habitCount}/{DAILY_HABITS.length} hoàn thành
+            {habitCount}/{dailyHabits.length} hoàn thành
           </div>
         </div>
 
@@ -497,13 +536,13 @@ export function TodayDashboard({
           <div
             className="h-full bg-emerald-500 transition-transform duration-300 origin-left"
             style={{
-              transform: `scaleX(${habitCount / DAILY_HABITS.length})`,
+              transform: `scaleX(${habitCount / dailyHabits.length})`,
             }}
           />
         </div>
 
         <div className="rounded-2xl bg-[#111827] border border-[#1F2937] divide-y divide-[#1F2937]">
-          {DAILY_HABITS.map((habit) => {
+          {dailyHabits.map((habit) => {
             const checked = completedHabits.includes(habit.id);
             return (
               <button
@@ -625,7 +664,8 @@ export function TodayDashboard({
             </p>
             <p className="text-xs text-slate-300 leading-relaxed">
               Đi bộ nhanh 20–30 phút/ngày (8.000–10.000 bước); đi bộ 10 phút
-              sau bữa ăn; cứ 45–60 phút ngồi thì đứng lên vươn vai 2 phút.
+              sau bữa ăn; cứ 45–60 phút ngồi thì đứng lên vươn vai 1–2 phút +
+              10 chin tuck, đưa điện thoại ngang tầm mắt.
             </p>
           </div>
           <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
@@ -635,7 +675,7 @@ export function TodayDashboard({
             </p>
             <p className="text-xs text-slate-300 leading-relaxed">
               Ngủ đủ 7–8 tiếng, nằm ngửa, không cắn chặt răng. Chủ Nhật phục hồi
-              chủ động. Lộ trình 12 tháng tới 6 múi: xem trong Cẩm nang.
+              chủ động. Lộ trình 12 tháng tới 6 múi + mặt – dáng: xem trong Cẩm nang.
             </p>
           </div>
         </div>

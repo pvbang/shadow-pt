@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WEEKLY_SCHEDULE, DAILY_HABITS } from './workoutData';
+import { WEEKLY_SCHEDULE, DAILY_HABITS, getDailyHabits } from './workoutData';
 import {
   DAILY_TIPS,
   KNOWLEDGE_ARTICLES,
@@ -13,6 +13,7 @@ import {
   estimateSessionDurationSeconds,
   estimateSessionMinutes,
   formatExerciseDose,
+  formatSideLabel,
   getEffectiveHoldSeconds,
   getPersonalizedExercise,
   getProteinTargetGrams,
@@ -29,10 +30,13 @@ import {
   resolveChecklistAnchor,
 } from './progressCalendar';
 import {
+  decodeBackupCode,
+  encodeBackupCode,
   exportShadowPtStateJson,
   getDefaultShadowPtState,
   importShadowPtStateJson,
   normalizeShadowPtState,
+  shouldRemindBackup,
 } from './storage';
 import type { CompletedSessionLog, DayId, SessionType } from './types';
 
@@ -66,6 +70,17 @@ test('every scheduled exercise has a verified-format preset YouTube video and co
       `${ex.id} missing valid defaultVideoId`
     );
     assert.ok((ex.videoTitle ?? '').length > 3, `${ex.id} missing videoTitle`);
+    assert.match(
+      ex.videoViId ?? '',
+      /^[A-Za-z0-9_-]{11}$/,
+      `${ex.id} missing valid Vietnamese videoViId`
+    );
+    assert.ok((ex.videoViTitle ?? '').length > 3, `${ex.id} missing videoViTitle`);
+    assert.notEqual(
+      ex.videoViId,
+      ex.defaultVideoId,
+      `${ex.id} Vietnamese preset should differ from the English preset`
+    );
     assert.ok((ex.benefit ?? '').length > 10, `${ex.id} missing benefit`);
     assert.ok((ex.breathingCue ?? '').length > 5, `${ex.id} missing breathingCue`);
   }
@@ -73,6 +88,7 @@ test('every scheduled exercise has a verified-format preset YouTube video and co
   // Unique exercise IDs resolve to one canonical video id.
   const byId = new Map<string, string>();
   const idsByVideo = new Map<string, Set<string>>();
+  const idsByViVideo = new Map<string, Set<string>>();
   for (const ex of allExercises) {
     const prev = byId.get(ex.id);
     if (prev) assert.equal(prev, ex.defaultVideoId, `conflicting video for ${ex.id}`);
@@ -80,6 +96,9 @@ test('every scheduled exercise has a verified-format preset YouTube video and co
     const set = idsByVideo.get(ex.defaultVideoId ?? '') ?? new Set<string>();
     set.add(ex.id);
     idsByVideo.set(ex.defaultVideoId ?? '', set);
+    const viSet = idsByViVideo.get(ex.videoViId ?? '') ?? new Set<string>();
+    viSet.add(ex.id);
+    idsByViVideo.set(ex.videoViId ?? '', viSet);
   }
   // Only the RKC plank and its max-hold test variant may share a video.
   for (const [videoId, ids] of idsByVideo) {
@@ -88,6 +107,15 @@ test('every scheduled exercise has a verified-format preset YouTube video and co
         [...ids].sort(),
         ['rkc-plank', 'rkc-plank-max'],
         `unexpected duplicate video ${videoId}`
+      );
+    }
+  }
+  for (const [videoId, ids] of idsByViVideo) {
+    if (ids.size > 1) {
+      assert.deepEqual(
+        [...ids].sort(),
+        ['rkc-plank', 'rkc-plank-max'],
+        `unexpected duplicate Vietnamese video ${videoId}`
       );
     }
   }
@@ -125,12 +153,22 @@ test('session durations include warm-up/cooldown and stay inside the daily time 
 
     const morningMin = estimateSessionMinutes(day.morning, 0);
     const eveningMin = estimateSessionMinutes(day.evening, 0);
-    assert.ok(morningMin >= 12 && morningMin <= 20, `${day.dayName} morning ${morningMin}m`);
-    assert.ok(eveningMin >= 18 && eveningMin <= 35, `${day.dayName} evening ${eveningMin}m`);
+    assert.ok(morningMin >= 18 && morningMin <= 25, `${day.dayName} morning ${morningMin}m`);
+    assert.ok(eveningMin >= 18 && eveningMin <= 36, `${day.dayName} evening ${eveningMin}m`);
 
     // Adding warm-up/cooldown must make the estimate longer than raw exercise time.
     const rawSeconds = estimateSessionDurationSeconds(day.morning.exercises, 0);
     assert.ok(estimateSessionMinutes(day.morning, 0) * 60 >= rawSeconds);
+
+    // The static duration label on every session must match the real timer estimate.
+    for (const sess of [day.morning, day.evening]) {
+      const labelMin = Number(sess.durationLabel.match(/(\d+)\s*phút/)?.[1]);
+      assert.equal(
+        labelMin,
+        estimateSessionMinutes(sess, 0),
+        `${day.dayName} ${sess.type} label "${sess.durationLabel}" != estimate`
+      );
+    }
   }
 
   // Overload adds seconds to holding exercises only.
@@ -460,14 +498,41 @@ test('knowledge hub data is complete: categories, articles, tips, 7-day Vietname
   assert.ok(KNOWLEDGE_ARTICLES.some((a) => a.category === 'Vận động hằng ngày'));
 });
 
-test('habits cover nutrition, movement and recovery', () => {
-  assert.ok(DAILY_HABITS.length >= 10);
+test('habits cover nutrition, movement, recovery and face/posture', () => {
+  assert.ok(DAILY_HABITS.length >= 13);
   const categories = new Set(DAILY_HABITS.map((h) => h.category));
   assert.ok(categories.has('Dinh dưỡng'));
   assert.ok(categories.has('Vận động'));
   assert.ok(categories.has('Phục hồi'));
+  assert.ok(categories.has('Mặt & Tư thế'));
   assert.ok(DAILY_HABITS.some((h) => h.id === 'daily_brisk_walk'));
   assert.ok(DAILY_HABITS.some((h) => h.id === 'protein_target'));
+  assert.ok(DAILY_HABITS.some((h) => h.id === 'tongue_palate_breath'));
+  assert.ok(DAILY_HABITS.some((h) => h.id === 'posture_break'));
+
+  // Chewing/sleep cues adapt to the personalization side while keeping stable IDs.
+  const leftHabits = getDailyHabits('left');
+  const rightHabits = getDailyHabits('right');
+  const unknownHabits = getDailyHabits('unknown');
+  assert.deepEqual(
+    leftHabits.map((h) => h.id),
+    DAILY_HABITS.map((h) => h.id)
+  );
+  assert.deepEqual(
+    rightHabits.map((h) => h.id),
+    DAILY_HABITS.map((h) => h.id)
+  );
+  const chewLeft = leftHabits.find((h) => h.id === 'chew_both_sides')!;
+  const chewRight = rightHabits.find((h) => h.id === 'chew_both_sides')!;
+  const chewUnknown = unknownHabits.find((h) => h.id === 'chew_both_sides')!;
+  assert.match(chewLeft.title, /bên phải/i);
+  assert.match(chewLeft.detail, /nhai bên trái/i);
+  assert.match(chewLeft.detail, /60\/40/);
+  assert.match(chewRight.title, /bên trái/i);
+  assert.match(chewRight.detail, /nhai bên phải/i);
+  assert.doesNotMatch(chewUnknown.title, /bên (phải|trái)/i);
+  assert.doesNotMatch(chewUnknown.detail, /bên (phải|trái)/i);
+  assert.match(leftHabits.find((h) => h.id === 'sleep_back')!.detail, /bên trái/);
 });
 
 test('hybrid dynamic block: new exercises are scheduled, prescribed and unaffected by hold overload', () => {
@@ -562,4 +627,196 @@ test('12-month roadmap article exists with 4 phases and a 2027 start date', () =
   assert.match(text, /Tháng 10–12/);
   assert.match(text, /169cm/);
   assert.match(text, /63kg/);
+  assert.match(text, /Mặt – Cổ – Dáng/);
+  assert.match(text, /22–24 phút/);
+});
+
+test('daily face & posture block is scheduled every day with mobility work in the evening', () => {
+  const dailyCoreFaceIds = [
+    'temporalis-balance',
+    'chin-tuck-wall',
+    'wall-angel',
+    'eye-relax-reset',
+    'nasal-lip-posture',
+  ];
+  for (const day of WEEKLY_SCHEDULE) {
+    const morningIds = day.morning.exercises.map((e) => e.id);
+    for (const id of dailyCoreFaceIds) {
+      assert.ok(morningIds.includes(id), `${day.dayName} morning missing ${id}`);
+    }
+    const hasMorningCombo = morningIds.includes('facial-morning-combo');
+    const hasDeepCombo = morningIds.includes('facial-deep-combo');
+    if (day.dayId === 7) {
+      assert.ok(hasDeepCombo && !hasMorningCombo, 'Sunday uses the deep face combo');
+    } else {
+      assert.ok(hasMorningCombo, `${day.dayName} morning missing facial-morning-combo`);
+    }
+  }
+
+  // Tue/Fri evenings include hip flexor stretch; Wed/Sat evenings include doorway chest stretch.
+  for (const dayIdx of [1, 4]) {
+    const ev = WEEKLY_SCHEDULE[dayIdx].evening.exercises.map((e) => e.id);
+    assert.ok(ev.includes('hip-flexor-stretch'));
+    assert.ok(!ev.includes('doorway-chest-stretch'));
+  }
+  for (const dayIdx of [2, 5]) {
+    const ev = WEEKLY_SCHEDULE[dayIdx].evening.exercises.map((e) => e.id);
+    assert.ok(ev.includes('doorway-chest-stretch'));
+    assert.ok(!ev.includes('hip-flexor-stretch'));
+  }
+
+  for (const [id, method] of [
+    ['wall-angel', 'dynamic'],
+    ['chin-tuck-wall', 'facial'],
+    ['temporalis-balance', 'facial'],
+    ['eye-relax-reset', 'facial'],
+    ['nasal-lip-posture', 'facial'],
+    ['doorway-chest-stretch', 'mobility'],
+    ['hip-flexor-stretch', 'mobility'],
+  ] as const) {
+    const ex = allExercises.find((e) => e.id === id);
+    assert.ok(ex, `missing exercise ${id}`);
+    assert.equal(ex.method, method);
+    assert.equal(getEffectiveHoldSeconds(ex, 15), ex.holdSeconds, `${id} must ignore overload`);
+  }
+  const wallAngel = allExercises.find((e) => e.id === 'wall-angel');
+  assert.ok(wallAngel?.prescription && wallAngel.prescription.length > 10);
+  assert.match(wallAngel.prescription, /5–6 nhịp/);
+  assert.equal(formatExerciseDose(wallAngel!).includes('Nghỉ'), true);
+
+  // Per-side labels use the right unit (hands vs legs vs body sides).
+  const byId = new Map(allExercises.map((e) => [e.id, e]));
+  assert.equal(formatSideLabel(byId.get('doorway-chest-stretch')!, 'Trái'), 'Bên Trái');
+  assert.equal(formatSideLabel(byId.get('side-plank-hold')!, 'Phải'), 'Bên Phải');
+  assert.equal(formatSideLabel(byId.get('split-squat')!, 'Trái'), 'Chân Trái');
+  assert.equal(formatSideLabel(byId.get('single-leg-glute-bridge')!, 'Phải'), 'Chân Phải');
+  assert.equal(formatSideLabel(byId.get('self-resisted-bicep-curl')!, 'Trái'), 'Tay Trái');
+  assert.match(formatExerciseDose(byId.get('doorway-chest-stretch')!), /mỗi bên/);
+  assert.match(formatExerciseDose(byId.get('split-squat')!), /mỗi chân/);
+  assert.match(formatExerciseDose(byId.get('self-resisted-bicep-curl')!), /mỗi tay/);
+});
+
+test('facial personalization defaults to left-chewer, preserves explicit unknown, and personalizes temporalis', () => {
+  const defaults = getDefaultShadowPtState('2027-01-01');
+  assert.equal(defaults.facialTightSide, 'left');
+
+  const explicitUnknown = normalizeShadowPtState(
+    { facialTightSide: 'unknown' },
+    '2026-12-31'
+  );
+  assert.equal(explicitUnknown.facialTightSide, 'unknown');
+
+  // Legacy v1 state without newer fields still loads safely.
+  const legacy = normalizeShadowPtState(
+    {
+      completedSessions: [makeLog('2027-01-01', 'morning')],
+      habitsByDate: { '2027-01-01': ['water_morning'] },
+    },
+    '2026-12-31'
+  );
+  assert.equal(legacy.facialTightSide, 'left');
+  assert.equal(legacy.completedSessions.length, 1);
+  assert.equal(legacy.heightCm, 169);
+  assert.equal(legacy.startWeightKg, 63);
+
+  const morningCombo = WEEKLY_SCHEDULE[0].morning.exercises.find(
+    (e) => e.id === 'facial-morning-combo'
+  );
+  assert.ok(morningCombo);
+  const morningLeft = getPersonalizedExercise(morningCombo, 'left', 0);
+  const morningLeftSteps = morningLeft.steps.join(' ');
+  assert.match(morningLeftSteps, /bên TRÁI 35s/);
+  assert.match(morningLeftSteps, /bên PHẢI 15s/);
+  assert.match(morningLeftSteps, /ưu tiên bên PHẢI/);
+  assert.match(morningLeft.hackCue, /bên TRÁI 60s/);
+
+  const temporalis = allExercises.find((e) => e.id === 'temporalis-balance');
+  assert.ok(temporalis);
+  const tempLeftSteps = getPersonalizedExercise(temporalis, 'left', 0).steps.join(' ');
+  assert.match(tempLeftSteps, /thái dương bên TRÁI 25s/);
+  assert.match(tempLeftSteps, /bên PHẢI 5s/);
+  const tempRightSteps = getPersonalizedExercise(temporalis, 'right', 0).steps.join(' ');
+  assert.match(tempRightSteps, /thái dương bên PHẢI 25s/);
+  assert.match(tempRightSteps, /bên TRÁI 5s/);
+});
+
+test('portable backup code round-trips state, accepts raw JSON, and rejects invalid input', async () => {
+  const state = getDefaultShadowPtState('2027-01-01');
+  state.facialTightSide = 'left';
+  state.overloadBonusSeconds = 5;
+  state.completedSessions = [
+    makeLog('2027-01-01', 'morning', { totalSeconds: 1234 }),
+    makeLog('2027-01-02', 'evening', { forDate: '2027-01-01', isMakeup: true }),
+  ];
+  state.habitsByDate['2027-01-01'] = ['water_morning', 'chew_both_sides'];
+  state.bodyMetrics = [
+    { id: 'm1', date: '2027-01-01', waistCm: 81.5, weightKg: 62.8, note: 'ăn đủ đạm' },
+  ];
+  state.customYoutubeUrls['stomach-vacuum'] = 'https://youtu.be/abcDEF12345';
+
+  const code = await encodeBackupCode(state);
+  assert.match(code, /^SPT1Z\.[A-Za-z0-9_-]+$/);
+
+  // Codes copied from chat/notes may contain line breaks — they are ignored.
+  const wrapped = code.slice(0, 30) + '\n  ' + code.slice(30);
+  const decoded = await decodeBackupCode(wrapped);
+  assert.equal(decoded.programStartDate, '2027-01-01');
+  assert.equal(decoded.facialTightSide, 'left');
+  assert.equal(decoded.overloadBonusSeconds, 5);
+  assert.equal(decoded.completedSessions.length, 2);
+  assert.equal(decoded.completedSessions[1].forDate, '2027-01-01');
+  assert.equal(decoded.habitsByDate['2027-01-01']?.[1], 'chew_both_sides');
+  assert.equal(decoded.bodyMetrics[0].note, 'ăn đủ đạm');
+  assert.equal(decoded.customYoutubeUrls['stomach-vacuum'], 'https://youtu.be/abcDEF12345');
+
+  // Raw JSON backup text pasted into the same box also works.
+  const fromJson = await decodeBackupCode(exportShadowPtStateJson(state));
+  assert.equal(fromJson.completedSessions.length, 2);
+
+  // Uncompressed SPT1. fallback (for browsers without CompressionStream) also decodes.
+  const plainCode =
+    'SPT1.' + Buffer.from(exportShadowPtStateJson(state), 'utf8').toString('base64url');
+  const fromPlain = await decodeBackupCode(plainCode);
+  assert.equal(fromPlain.completedSessions.length, 2);
+  assert.equal(fromPlain.bodyMetrics[0].note, 'ăn đủ đạm');
+
+  await assert.rejects(() => decodeBackupCode(''), /Chưa dán/);
+  await assert.rejects(() => decodeBackupCode('not-a-code'), /SPT1Z/);
+  await assert.rejects(() => decodeBackupCode('SPT1Z.%%%'), /không hợp lệ/);
+  await assert.rejects(() => decodeBackupCode(code.slice(0, code.length - 6)), /lỗi|JSON|SHADOW/);
+});
+
+test('backup reminder triggers when never backed up or older than 7 days', () => {
+  const now = Date.parse('2027-01-10T08:00:00.000Z');
+  assert.equal(shouldRemindBackup(null, now), true);
+  assert.equal(shouldRemindBackup('not-a-date', now), true);
+  assert.equal(shouldRemindBackup('2027-01-03T08:00:00.000Z', now), false); // exactly 7 days
+  assert.equal(shouldRemindBackup('2027-01-03T07:59:00.000Z', now), true); // just over 7 days
+  assert.equal(shouldRemindBackup('2027-01-10T09:00:00.000Z', now), false); // future clock skew
+});
+
+test('face & posture knowledge covers left-chewer, temple limits, jawline and posture', () => {
+  assert.ok(KNOWLEDGE_CATEGORIES.includes('Mặt & Tư thế'));
+  assert.ok(!(KNOWLEDGE_CATEGORIES as string[]).includes('Lệch mặt'));
+  const byId = new Map(KNOWLEDGE_ARTICLES.map((a) => [a.id, a]));
+  const facial = byId.get('facial-asymmetry');
+  const sculpt = byId.get('face-sculpt-jawline');
+  const posture = byId.get('posture-forward-head');
+  assert.ok(facial && sculpt && posture);
+  for (const article of [facial!, sculpt!, posture!]) {
+    assert.equal(article.category, 'Mặt & Tư thế');
+    assert.ok(article.sections.length >= 4);
+  }
+  const facialText = JSON.stringify(facial);
+  assert.match(facialText, /nhai bên trái/i);
+  assert.match(facialText, /60\/40/);
+  assert.match(facialText, /thái dương/i);
+  const sculptText = JSON.stringify(sculpt);
+  assert.match(sculptText, /xương/i);
+  assert.match(sculptText, /mỡ toàn thân/i);
+  assert.match(sculptText, /20-20-20/);
+  const postureText = JSON.stringify(posture);
+  assert.match(postureText, /Chin Tuck/);
+  assert.match(postureText, /Wall Angel/);
+  assert.match(postureText, /45–60 phút/);
 });

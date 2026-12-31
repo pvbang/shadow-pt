@@ -35,6 +35,9 @@ export function VideoGuideModal({
   onClose,
 }: VideoGuideModalProps) {
   const [urlInput, setUrlInput] = useState(savedCustomUrl);
+  const [preferredLang, setPreferredLang] = useState<'vi' | 'en'>(
+    exercise?.videoViId ? 'vi' : 'en'
+  );
   const [errorMsg, setErrorMsg] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -86,9 +89,23 @@ export function VideoGuideModal({
   if (!exercise) return null;
 
   const customVideoId = extractYoutubeVideoId(savedCustomUrl);
-  const presetVideoId = exercise.defaultVideoId
+  const presetViId = exercise.videoViId
+    ? extractYoutubeVideoId(exercise.videoViId)
+    : null;
+  const presetEnId = exercise.defaultVideoId
     ? extractYoutubeVideoId(exercise.defaultVideoId)
     : null;
+  const hasVi = Boolean(presetViId);
+  const hasEn = Boolean(presetEnId);
+  // A pinned custom video overrides presets, so only offer the VI/EN switch for presets.
+  const hasLanguageChoice = !customVideoId && hasVi && hasEn;
+  // Default to Vietnamese whenever a verified Vietnamese tutorial exists;
+  // fall back to English if there is no Vietnamese preset.
+  const effectiveLang: 'vi' | 'en' =
+    preferredLang === 'vi' && hasVi ? 'vi' : hasEn ? 'en' : 'vi';
+  const presetVideoId = effectiveLang === 'vi' ? presetViId : presetEnId;
+  const presetTitle =
+    effectiveLang === 'vi' ? exercise.videoViTitle : exercise.videoTitle;
   const activeVideoId = customVideoId ?? presetVideoId;
   const usingCustomVideo = Boolean(customVideoId);
   const embedUrl = activeVideoId ? buildYoutubeEmbedUrl(activeVideoId) : null;
@@ -169,8 +186,46 @@ export function VideoGuideModal({
           {/* Embedded YouTube Player or Clean Empty Guide */}
           {embedUrl ? (
             <div className="space-y-2">
+              {hasLanguageChoice && (
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-slate-300">
+                    Ngôn ngữ video hướng dẫn
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Chọn ngôn ngữ video hướng dẫn"
+                    className="inline-flex p-1 rounded-lg bg-[#090D16] border border-[#1F2937]"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={effectiveLang === 'vi'}
+                      onClick={() => setPreferredLang('vi')}
+                      className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                        effectiveLang === 'vi'
+                          ? 'bg-emerald-500 text-[#090D16]'
+                          : 'text-slate-300 hover:text-slate-100'
+                      }`}
+                    >
+                      Tiếng Việt
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={effectiveLang === 'en'}
+                      onClick={() => setPreferredLang('en')}
+                      className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                        effectiveLang === 'en'
+                          ? 'bg-emerald-500 text-[#090D16]'
+                          : 'text-slate-300 hover:text-slate-100'
+                      }`}
+                    >
+                      Tiếng Anh
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#090D16] border border-[#1F2937]">
                 <iframe
+                  key={activeVideoId ?? 'none'}
                   src={embedUrl}
                   title={`Video hướng dẫn ${exercise.nameVi}`}
                   className="absolute inset-0 w-full h-full"
@@ -188,7 +243,9 @@ export function VideoGuideModal({
                   >
                     {usingCustomVideo
                       ? 'Đang phát video bạn đã ghim'
-                      : 'Video hướng dẫn đã chọn sẵn cho bạn'}
+                      : effectiveLang === 'vi'
+                      ? 'Video hướng dẫn tiếng Việt đã chọn sẵn'
+                      : 'Video kỹ thuật gốc (tiếng Anh) đã chọn sẵn'}
                   </span>
                   {usingCustomVideo ? (
                     <button
@@ -201,9 +258,9 @@ export function VideoGuideModal({
                     </button>
                   ) : null}
                 </div>
-                {!usingCustomVideo && exercise.videoTitle && (
+                {!usingCustomVideo && presetTitle && (
                   <p className="text-slate-400 leading-relaxed">
-                    Nguồn: {exercise.videoTitle}
+                    Nguồn: {presetTitle}
                   </p>
                 )}
                 {watchUrl && (

@@ -84,10 +84,12 @@ export function ScheduleRoadmap({
           Lộ Trình 7 Ngày &amp; Lịch 30 Ngày
         </h1>
         <p className="text-sm text-slate-400 leading-relaxed max-w-3xl">
-          Mỗi ngày gồm Ca Sáng (06:00–08:00, ~16–18 phút) tập bụng đói + core
-          + cân lệch mặt và Ca Tối (18:00–20:00, ~30–33 phút) kết hợp gồng tĩnh
-          với bài động có tempo (chống đẩy chậm, kéo khăn trượt sàn, split squat)
-          + core kiểm soát. Chủ Nhật là ngày phục hồi chủ động.
+          Mỗi ngày gồm Ca Sáng (06:00–08:00, ~22–24 phút) tập bụng đói + core
+          + khối Mặt – Cổ – Dáng (cân hàm – thái dương, chin tuck chữa cổ rùa,
+          wall angel, thư giãn mắt – thở mũi – khép môi) và Ca Tối
+          (18:00–20:00, ~30–35 phút; Chủ Nhật phục hồi ~19 phút) kết hợp gồng tĩnh với bài động có tempo
+          (chống đẩy chậm, kéo khăn trượt sàn, split squat) + core kiểm soát +
+          giãn ngực / giãn cơ gập hông. Chủ Nhật là ngày phục hồi chủ động.
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-400">
           <span className="inline-flex items-center gap-1.5">
@@ -270,10 +272,18 @@ export function ScheduleRoadmap({
           const customVideoId = extractYoutubeVideoId(
             appState.customYoutubeUrls[ex.id] ?? ''
           );
-          const presetVideoId = ex.defaultVideoId
+          // Prefer the Vietnamese tutorial the modal opens by default.
+          const presetVideoId = ex.videoViId
+            ? extractYoutubeVideoId(ex.videoViId)
+            : ex.defaultVideoId
             ? extractYoutubeVideoId(ex.defaultVideoId)
             : null;
           const hasVideo = Boolean(customVideoId || presetVideoId);
+          const presetVideoLabel = ex.videoViId
+            ? `Có sẵn (tiếng Việt): ${ex.videoViTitle ?? ex.videoTitle ?? ''}`
+            : ex.videoTitle
+            ? `Có sẵn: ${ex.videoTitle}`
+            : '';
           // Use the raw plan item: `ex` already includes the overload bonus.
           const exSeconds = estimateExerciseSeconds(
             rawEx,
@@ -304,9 +314,9 @@ export function ScheduleRoadmap({
                         : 'Tìm Video Hướng Dẫn'}
                     </span>
                   </button>
-                  {hasVideo && ex.videoTitle && !customVideoId && (
+                  {hasVideo && presetVideoLabel && !customVideoId && (
                     <p className="text-[11px] text-slate-500 leading-relaxed text-center">
-                      Có sẵn: {ex.videoTitle}
+                      {presetVideoLabel}
                     </p>
                   )}
                 </div>

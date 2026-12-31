@@ -127,7 +127,7 @@ export function getTimeAwareContext(date: Date = new Date()): TimeAwareContext {
       highlightedSession: 'morning',
       isInsideIdealWindow: false,
       statusLabel: 'Ưu tiên hoàn thành Ca Sáng',
-      headline: 'Chưa tập sáng? Tranh thủ 16 phút gọn bụng ngay trước bữa trưa',
+      headline: 'Chưa tập sáng? Tranh thủ ~22 phút gọn bụng ngay trước bữa trưa',
       countdownLabel: 'Đếm ngược tới Ca Tối (18:00)',
       secondsToTarget: untilEvening,
       targetWindowLabel: '06:00 – 08:00',
@@ -201,9 +201,9 @@ export function getFacialDynamicDirective(tightSide: FacialTightSide): {
       tightLabel: 'BÊN PHẢI',
       weakLabel: 'BÊN TRÁI',
       shortSummary:
-        'Massage nhả cơ cắn bên PHẢI 60s, tập nhai và nâng cơ má ưu tiên bên TRÁI.',
+        'Massage nhả cơ cắn bên PHẢI 60s + xoa thái dương bên PHẢI, nhai đều ~60/40 ưu tiên bên TRÁI.',
       detailedRule:
-        'Cơ hàm & cổ SCM bên PHẢI đang căng/to hơn -> Giãn sâu SCM bên PHẢI 45s (bên trái 25s), day nhả sâu cơ cắn bên PHẢI 60s, và tập nâng gò má + nhai kích hoạt ưu tiên bên TRÁI.',
+        'Cơ hàm & cổ SCM bên PHẢI đang căng/to hơn -> Giãn sâu SCM bên PHẢI 35s (bên trái 15s), day nhả sâu cơ cắn + thái dương bên PHẢI 60s, và tập nâng gò má + nhai kích hoạt ưu tiên bên TRÁI (~60/40).',
     };
   }
 
@@ -212,9 +212,9 @@ export function getFacialDynamicDirective(tightSide: FacialTightSide): {
       tightLabel: 'BÊN TRÁI',
       weakLabel: 'BÊN PHẢI',
       shortSummary:
-        'Massage nhả cơ cắn bên TRÁI 60s, tập nhai và nâng cơ má ưu tiên bên PHẢI.',
+        'Massage nhả cơ cắn bên TRÁI 60s + xoa thái dương bên TRÁI, nhai đều ~60/40 ưu tiên bên PHẢI.',
       detailedRule:
-        'Cơ hàm & cổ SCM bên TRÁI đang căng/to hơn -> Giãn sâu SCM bên TRÁI 45s (bên phải 25s), day nhả sâu cơ cắn bên TRÁI 60s, và tập nâng gò má + nhai kích hoạt ưu tiên bên PHẢI.',
+        'Bạn quen nhai bên TRÁI nên cơ cắn – thái dương bên TRÁI dày/căng hơn: nhả cơ cắn + thái dương bên TRÁI 60s, giãn SCM bên TRÁI 35s (bên phải 15s), tập nâng gò má và nhai đều ~60/40 ưu tiên bên PHẢI trong vài tuần, nằm ngửa khi ngủ và không chống cằm.',
     };
   }
 
@@ -222,9 +222,9 @@ export function getFacialDynamicDirective(tightSide: FacialTightSide): {
     tightLabel: 'CHƯA XÁC ĐỊNH',
     weakLabel: 'HAI BÊN ĐỀU',
     shortSummary:
-      'Tập cân bằng đều 2 bên. Hãy vào Tiến độ & Cài đặt để làm bài tự kiểm tra bên cơ hàm cứng hơn.',
+      'Tập cân bằng đều 2 bên. Hãy vào Tiến độ & Cài đặt để chọn bên cơ hàm cứng hơn (bạn hay nhai bên nào).',
     detailedRule:
-      'Đặt 2 đầu ngón tay lên góc hàm và cắn nhẹ răng hàm: bên nào phồng cứng mạnh hơn hoặc bạn hay nhai nhiều hơn là bên cần nhả sâu 60s.',
+      'Đặt 2 đầu ngón tay lên góc hàm và cắn nhẹ răng hàm: bên nào phồng cứng mạnh hơn hoặc bạn hay nhai nhiều hơn là bên cần nhả sâu 60s. Nếu bạn quen nhai bên trái, hãy chọn "Bên Trái" trong Tiến độ & Cài đặt.',
   };
 }
 
@@ -252,30 +252,37 @@ export function getPersonalizedExercise(
     };
   }
 
-  const tight = directive.tightLabel;
-  const weak = directive.weakLabel;
+  const tight = directive.tightLabel === 'BÊN TRÁI' ? 'TRÁI' : 'PHẢI';
+  const weak = directive.tightLabel === 'BÊN TRÁI' ? 'PHẢI' : 'TRÁI';
 
   let personalizedSteps = exercise.steps;
   if (exercise.facialVariant === 'morning') {
     personalizedSteps = [
-      `Hiệp 1 (SCM Neck Stretch): Nghiêng đầu kéo giãn sâu cơ ức-đòn-chũm ${tight} trong 45s, ${weak} trong 30s.`,
-      'Hiệp 2 (Chin Tucks): Tựa lưng sát tường, trượt ngang cằm lùi về sau tạo nọng nhẹ giữ 5s/nhịp để chỉnh thẳng trục cổ.',
-      `Hiệp 3 (Masseter Release): Massage day tròn chậm nhả cơ cắn ${tight} trong 60s kết hợp há nhẹ hàm (nhả thêm 15s ${weak}).`,
-      `Hiệp 4 (Cheek Lifter & Lưỡi chuẩn): Tập nâng gò má ưu tiên ${weak} (12 nhịp giữ 3s), sau đó áp toàn bộ lưỡi lên vòm miệng.`,
+      `Hiệp 1 — Giãn cơ cổ SCM & thang trên: nghiêng đầu sang bên đối diện, hạ vai; giữ bên ${tight} 35s rồi bên ${weak} 15s.`,
+      `Hiệp 2 — Nhả cơ cắn & nhai lại: day tròn chậm cơ cắn bên ${tight} 35s kết hợp há hờ hàm; sau đó nhai hờ đều 60/40 ưu tiên bên ${weak} trong 15s.`,
+      `Hiệp 3 — Nhả cơ thái dương: day tròn nhẹ vùng thái dương bên ${tight} 35s, bên ${weak} 15s, thở ra dài.`,
+      `Hiệp 4 — Nâng gò má & tư thế lưỡi: nâng nhẹ gò má bên ${weak} 6–8 nhịp giữ 4–5s (không nheo mắt), áp cả lưỡi lên vòm miệng.`,
+    ];
+  } else if (exercise.facialVariant === 'temporalis') {
+    personalizedSteps = [
+      'Hiệp 1 — Xoa ấm: chà nóng 2 lòng bàn tay, áp nhẹ lên hai bên thái dương 10s, thở ra dài.',
+      `Hiệp 2 — Nhả cơ: day tròn chậm cơ thái dương bên ${tight} 25s rồi bên ${weak} 5s, lực vừa phải không gây đau.`,
+      `Hiệp 3 — Kích hoạt nhẹ: đặt 2 ngón tay lên cơ thái dương, mở – ngậm miệng chậm 6–8 nhịp đều 2 bên với lực 20–30%, ưu tiên biên độ thoải mái bên ${weak}.`,
+      `Hiệp 4 — Vuốt thả lỏng từ thái dương xuống góc hàm 10 lần (bên ${tight} chậm hơn), lưỡi áp vòm miệng, hàm hở hờ 2mm.`,
     ];
   } else if (exercise.facialVariant === 'evening') {
     personalizedSteps = [
-      `Hiệp 1 (Masseter Release sâu): Day vuốt chậm từ xương gò má xuống góc hàm ${tight} suốt 60s để xả hoàn toàn độ căng tích tụ cả ngày.`,
-      `Hiệp 2 (Cơ thái dương & hàm nhẹ): Xoa dịu cơ thái dương 2 bên (ưu tiên ${tight} 40s, ${weak} 20s) giúp chống nghiến răng khi ngủ.`,
-      `Hiệp 3 (Chốt trục cổ & Tư thế ngủ): 3 nhịp Chin Tuck nhẹ trên giường, đặt lưỡi vòm miệng và nằm ngửa (tuyệt đối không nằm đè nghiêng sang ${tight}).`,
+      `Hiệp 1 — Nhả cơ cắn sâu: day vuốt chậm từ xương gò má xuống góc hàm bên ${tight} 40s, bên ${weak} 20s để xả căng tích tụ cả ngày.`,
+      `Hiệp 2 — Cơ thái dương: xoa ấm rồi day tròn vùng thái dương bên ${tight} 40s, bên ${weak} 20s giúp giảm nghiến răng khi ngủ.`,
+      `Hiệp 3 — Chốt trục cổ & tư thế ngủ: 3 nhịp chin tuck nhẹ trên giường, đặt lưỡi vòm miệng, môi khép và nằm ngửa (không đè nghiêng sang ${tight}).`,
     ];
   } else if (exercise.facialVariant === 'deep') {
     personalizedSteps = [
-      `Hiệp 1: Giãn sâu cơ cổ SCM và cơ thang trên ${tight} giữ liên tục 60s, thở dài hạ vai.`,
-      `Hiệp 2: Giãn cân bằng cơ cổ SCM ${weak} trong 35s và xoay thả lỏng khớp vai 25s.`,
-      `Hiệp 3: Massage nhả cơ cắn ${tight} 60s bằng lực vừa sâu kết hợp mở khép hàm chậm rãi.`,
-      'Hiệp 4: Chin Tuck đứng sát tường giữ tĩnh chỉnh thẳng trục cột sống cổ & mở lồng ngực.',
-      `Hiệp 5: Tập nâng cơ má & kiểm soát lực cười tập trung vào ${weak} kèm đặt lưỡi chuẩn lên vòm miệng.`,
+      `Hiệp 1 — Giãn sâu cơ cổ SCM & cơ thang trên bên ${tight} 35s, bên ${weak} 20s, thở ra dài hạ vai.`,
+      `Hiệp 2 — Nhả cơ cắn & cơ thái dương bên ${tight} 40s, bên ${weak} 15s bằng 2 đốt ngón tay day tròn chậm, há hờ hàm.`,
+      'Hiệp 3 — Chin Tuck tựa tường + mở ngực: trượt cằm lùi ngang, ép nhẹ xương bả vai về sau, giữ 45s, thở đều.',
+      'Hiệp 4 — Mắt – mũi – miệng: úp lòng bàn tay ấm lên mắt 15s, hít thở mũi sâu 15s, khép môi – lưỡi vòm miệng 15s.',
+      `Hiệp 5 — Nâng gò má bên ${weak} 6–8 nhịp giữ 4s (không nheo mắt); kiểm tra tư thế đứng tai – vai – hông – mắt cá thẳng hàng.`,
     ];
   }
 
@@ -323,13 +330,27 @@ export function estimateExerciseSeconds(
   return estimateSessionDurationSeconds([exercise], overloadBonusSeconds);
 }
 
+/** Side unit for a per-side exercise, defaulting to neutral "bên". */
+export function getSideUnit(exercise: ExerciseItem): 'tay' | 'chân' | 'bên' {
+  return exercise.sideUnit ?? 'bên';
+}
+
+/** Display label such as "Tay Trái", "Chân Phải", "Bên Trái". */
+export function formatSideLabel(
+  exercise: ExerciseItem,
+  side: 'Trái' | 'Phải'
+): string {
+  const unit = getSideUnit(exercise);
+  return `${unit.charAt(0).toUpperCase()}${unit.slice(1)} ${side}`;
+}
+
 /** Dose label: rep-based prescription for dynamic moves, sets × seconds otherwise. */
 export function formatExerciseDose(exercise: ExerciseItem): string {
   if (exercise.prescription) {
     return `${exercise.prescription} · Nghỉ ${exercise.restSeconds}s`;
   }
   return `${exercise.sets} hiệp × ${exercise.holdSeconds}s${
-    exercise.perSide ? ' / mỗi tay' : ''
+    exercise.perSide ? ` / mỗi ${getSideUnit(exercise)}` : ''
   } · Nghỉ ${exercise.restSeconds}s`;
 }
 

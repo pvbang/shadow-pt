@@ -1,5 +1,5 @@
 import type { ExerciseItem, FacialTightSide } from './types';
-import { getPersonalizedExercise } from './scheduleLogic';
+import { formatSideLabel, getPersonalizedExercise } from './scheduleLogic';
 
 export type WorkoutPhase = 'idle' | 'prepare' | 'work' | 'rest' | 'complete';
 
@@ -372,7 +372,7 @@ export function tickWorkoutSecond(
 
     const nextSegment = state.segments[nextIndex];
     const nextLabel = nextSegment.side
-      ? `${nextSegment.exercise.nameVi} (Tay ${nextSegment.side} · Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`
+      ? `${nextSegment.exercise.nameVi} (${formatSideLabel(nextSegment.exercise, nextSegment.side)} · Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`
       : `${nextSegment.exercise.nameVi} (Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`;
 
     events.push({ type: 'tone_rest', nextLabel });

@@ -371,6 +371,7 @@ export function ShadowPtApp() {
                   onOpenVideo={setVideoModalExercise}
                   onGoToSchedule={() => navTo('schedule')}
                   onGoToKnowledge={() => navTo('knowledge')}
+                  onGoToProgress={() => navTo('progress')}
                 />
               )}
 

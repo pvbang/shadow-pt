@@ -446,6 +446,78 @@ export function ExercisePoseSvg({ poseKey, className = 'w-full h-36' }: Exercise
           </>
         );
 
+      case 'posture-wall':
+        return (
+          <>
+            {floor}
+            {/* Wall */}
+            <line x1="46" y1="12" x2="46" y2="108" stroke="#334155" strokeWidth="4" strokeLinecap="round" />
+            {/* Standing profile facing right, back against wall */}
+            <circle cx="74" cy="30" r="9" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M69 39 L66 62 Q64 74 70 82 L68 104 L98 104" stroke="#CBD5E1" strokeWidth="3.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M68 48 L92 58 L84 74" stroke="#CBD5E1" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Contact points on wall */}
+            <circle cx="56" cy="30" r="3" fill="#10B981" />
+            <circle cx="56" cy="54" r="3" fill="#10B981" />
+            <circle cx="56" cy="82" r="3" fill="#10B981" />
+            {/* Chin tuck arrow (horizontal retraction) */}
+            <path d="M118 36 L94 36 M100 31 L94 36 L100 41" stroke="#F59E0B" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="124" y="39" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">CHIN TUCK</text>
+            <path d="M118 78 L172 78" stroke="#10B981" strokeWidth="1.8" strokeDasharray="4 3" />
+            <text x="124" y="90" fill="#10B981" fontSize="8" fontFamily="monospace">TAI – VAI – HÔNG</text>
+          </>
+        );
+
+      case 'neck-stretch':
+        return (
+          <>
+            {/* Shoulders + tilted head stretching side of neck */}
+            <path d="M62 86 Q60 70 78 66 L120 66 Q138 70 136 86 L136 102 L62 102 Z" stroke="#CBD5E1" strokeWidth="3" fill="none" strokeLinejoin="round" />
+            <line x1="99" y1="104" x2="99" y2="66" stroke="#334155" strokeWidth="1.5" strokeDasharray="3 3" />
+            <circle cx="112" cy="34" r="11" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M104 44 L99 66" stroke="#CBD5E1" strokeWidth="3.2" strokeLinecap="round" />
+            {/* Stretch arrow */}
+            <path d="M134 38 Q146 32 154 24 M146 25 L154 24 L153 32" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M88 52 Q76 44 72 32" stroke="#10B981" strokeWidth="2" fill="none" strokeDasharray="4 3" />
+            <text x="158" y="46" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">NGHIÊNG ĐẦU</text>
+            <text x="64" y="34" fill="#10B981" fontSize="8" fontFamily="monospace">GIÃN SCM</text>
+          </>
+        );
+
+      case 'temple-massage':
+        return (
+          <>
+            <line x1="120" y1="14" x2="120" y2="110" stroke="#1F2937" strokeWidth="1.5" strokeDasharray="4 4" />
+            {/* Face outline */}
+            <path d="M92 38 C92 20 148 20 148 38 L146 66 C144 84 132 96 120 98 C108 96 96 84 94 66 Z" stroke="#CBD5E1" strokeWidth="2.8" fill="none" />
+            {/* Eyes / nose / lips minimal */}
+            <path d="M104 52 Q108 49 112 52 M128 52 Q132 49 136 52" stroke="#94A3B8" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+            <path d="M120 60 L118 70 Q120 72 123 70" stroke="#94A3B8" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+            <path d="M113 82 Q120 86 127 82" stroke="#94A3B8" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+            {/* Temple massage circles */}
+            <circle cx="86" cy="42" r="9" stroke="#F59E0B" strokeWidth="2.2" strokeDasharray="3 2" fill="#F59E0B" fillOpacity="0.14" />
+            <circle cx="154" cy="42" r="9" stroke="#10B981" strokeWidth="2.2" fill="#10B981" fillOpacity="0.14" />
+            <path d="M74 66 L58 66 M62 62 L58 66 L62 70" stroke="#F59E0B" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="18" y="54" fill="#F59E0B" fontSize="8" fontFamily="monospace">DAY NHẸ</text>
+            <text x="164" y="54" fill="#10B981" fontSize="8" fontFamily="monospace">THÁI DƯƠNG</text>
+          </>
+        );
+
+      case 'eye-relax':
+        return (
+          <>
+            {/* Face with closed eyes + warm palms over eyes */}
+            <path d="M92 38 C92 20 148 20 148 38 L146 66 C144 84 132 96 120 98 C108 96 96 84 94 66 Z" stroke="#CBD5E1" strokeWidth="2.8" fill="none" />
+            <path d="M102 52 Q108 56 114 52 M126 52 Q132 56 138 52" stroke="#10B981" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+            <path d="M113 82 Q120 85 127 82" stroke="#94A3B8" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+            {/* Palms */}
+            <path d="M78 40 Q86 30 98 34 L98 60 Q84 62 78 52 Z" stroke="#F59E0B" strokeWidth="2.2" fill="#F59E0B" fillOpacity="0.12" strokeLinejoin="round" />
+            <path d="M162 40 Q154 30 142 34 L142 60 Q156 62 162 52 Z" stroke="#F59E0B" strokeWidth="2.2" fill="#F59E0B" fillOpacity="0.12" strokeLinejoin="round" />
+            <text x="86" y="14" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">ÚP LÒNG BÀN TAY ẤM</text>
+            <text x="72" y="112" fill="#10B981" fontSize="8" fontFamily="monospace">20-20-20 · NHÌN XA 6M</text>
+          </>
+        );
+
       case 'full-stretch':
       default:
         return (

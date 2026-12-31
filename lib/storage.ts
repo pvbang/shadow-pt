@@ -12,15 +12,18 @@ import { isValidDateKey } from './progressCalendar';
 
 export const STORAGE_KEY = 'shadow_pt_state_v1';
 export const BACKUP_STORAGE_KEY = 'shadow_pt_state_v1_backup';
+export const LAST_BACKUP_STORAGE_KEY = 'shadow_pt_last_backup_v1';
 export const EXPORT_FORMAT = 'shadow-pt-backup';
 export const EXPORT_VERSION = 1;
+export const BACKUP_CODE_PLAIN_PREFIX = 'SPT1.';
+export const BACKUP_CODE_COMPRESSED_PREFIX = 'SPT1Z.';
 
 export function getDefaultShadowPtState(startDate = ''): ShadowPtState {
   return {
     habitsByDate: {},
     completedSessions: [],
     customYoutubeUrls: {},
-    facialTightSide: 'unknown',
+    facialTightSide: 'left',
     overloadBonusSeconds: 0,
     bodyMetrics: DEFAULT_SEED_METRICS,
     voiceEnabled: true,
@@ -229,6 +232,135 @@ export function exportShadowPtStateJson(state: ShadowPtState): string {
     null,
     2
   );
+}
+
+export function getLastBackupAt(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const value = window.localStorage.getItem(LAST_BACKUP_STORAGE_KEY);
+    return value && !Number.isNaN(Date.parse(value)) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLastBackupAt(iso = new Date().toISOString()): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LAST_BACKUP_STORAGE_KEY, iso);
+  } catch {
+    // Ignore storage quota / private-mode errors safely.
+  }
+}
+
+/** True when the user has never backed up, or the last backup is older than `intervalDays`. */
+export function shouldRemindBackup(
+  lastBackupAt: string | null,
+  nowMs: number,
+  intervalDays = 7
+): boolean {
+  if (!lastBackupAt) return true;
+  const parsed = Date.parse(lastBackupAt);
+  if (!Number.isFinite(parsed)) return true;
+  if (parsed > nowMs) return false;
+  return nowMs - parsed > Math.max(1, intervalDays) * 24 * 60 * 60 * 1000;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlToBytes(input: string): Uint8Array {
+  if (!/^[A-Za-z0-9_-]+$/.test(input)) {
+    throw new Error('Mã sao lưu chứa ký tự không hợp lệ.');
+  }
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+  if (padded.length % 4 === 1) {
+    throw new Error('Mã sao lưu bị lỗi hoặc bị cắt mất ký tự.');
+  }
+  const withPadding = padded + '='.repeat((4 - (padded.length % 4)) % 4);
+  let binary: string;
+  try {
+    binary = atob(withPadding);
+  } catch {
+    throw new Error('Mã sao lưu bị lỗi hoặc bị cắt mất ký tự.');
+  }
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function pumpThrough(
+  bytes: Uint8Array,
+  transform: CompressionStream | DecompressionStream
+): Promise<Uint8Array> {
+  const stream = new Blob([bytes as unknown as BlobPart])
+    .stream()
+    .pipeThrough(transform as unknown as TransformStream<Uint8Array, Uint8Array>);
+  const buffer = await new Response(stream).arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
+/**
+ * Compact, copy-pasteable backup of the whole state. Uses deflate-raw when the
+ * browser supports CompressionStream (falls back to plain base64url JSON).
+ */
+export async function encodeBackupCode(state: ShadowPtState): Promise<string> {
+  const payload = JSON.stringify({
+    app: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    state,
+  });
+  const bytes = new TextEncoder().encode(payload);
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      const compressed = await pumpThrough(bytes, new CompressionStream('deflate-raw'));
+      return BACKUP_CODE_COMPRESSED_PREFIX + bytesToBase64Url(compressed);
+    } catch {
+      // Fall through to the plain encoding below.
+    }
+  }
+  return BACKUP_CODE_PLAIN_PREFIX + bytesToBase64Url(bytes);
+}
+
+/**
+ * Restores state from a backup code (SPT1Z./SPT1.) or from raw JSON backup text.
+ * Delegates validation/normalization to the shared import pipeline.
+ */
+export async function decodeBackupCode(input: string): Promise<ShadowPtState> {
+  const trimmed = input.trim();
+  if (!trimmed) throw new Error('Chưa dán mã sao lưu.');
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    return importShadowPtStateJson(trimmed);
+  }
+  const compact = trimmed.replace(/\s+/g, '');
+  const isCompressed = compact.startsWith(BACKUP_CODE_COMPRESSED_PREFIX);
+  const isPlain = compact.startsWith(BACKUP_CODE_PLAIN_PREFIX);
+  if (!isCompressed && !isPlain) {
+    throw new Error('Mã sao lưu phải bắt đầu bằng SPT1Z. hoặc SPT1. (hoặc dán tệp JSON).');
+  }
+  const prefix = isCompressed ? BACKUP_CODE_COMPRESSED_PREFIX : BACKUP_CODE_PLAIN_PREFIX;
+  let bytes = base64UrlToBytes(compact.slice(prefix.length));
+  if (isCompressed) {
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error(
+        'Trình duyệt này không hỗ trợ giải nén mã sao lưu — hãy nhập tệp JSON hoặc mở bằng trình duyệt mới hơn.'
+      );
+    }
+    try {
+      bytes = await pumpThrough(bytes, new DecompressionStream('deflate-raw'));
+    } catch {
+      throw new Error('Mã sao lưu bị lỗi hoặc bị cắt mất ký tự.');
+    }
+  }
+  const text = new TextDecoder().decode(bytes);
+  return importShadowPtStateJson(text);
 }
 
 export function importShadowPtStateJson(text: string): ShadowPtState {
