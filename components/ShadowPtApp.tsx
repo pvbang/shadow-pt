@@ -219,6 +219,17 @@ export function ShadowPtApp() {
     setAppState(imported);
   }, []);
 
+  const handleUpdateProfile = useCallback(
+    (profile: {
+      heightCm: number;
+      startWeightKg: number;
+      programStartDate: string;
+    }) => {
+      setAppState((prev) => ({ ...prev, ...profile }));
+    },
+    []
+  );
+
   const handleSessionCompleted = useCallback(
     (
       dayId: DayId,
@@ -403,6 +414,7 @@ export function ShadowPtApp() {
                   onImportState={handleImportState}
                   onToggleSound={handleToggleSound}
                   onToggleVoice={handleToggleVoice}
+                  onUpdateProfile={handleUpdateProfile}
                 />
               )}
             </motion.div>

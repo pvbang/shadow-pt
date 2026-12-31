@@ -132,7 +132,8 @@ export function dispatchWorkoutCues(
         if (options.soundEnabled) playStartChime();
         if (options.voiceEnabled) {
           const sideText = ev.side ? ` bên ${ev.side}` : '';
-          speakVietnamese(`Bắt đầu giữ${sideText}! ${ev.hackCue}`);
+          const verb = ev.isDynamic ? 'Bắt đầu tập' : 'Bắt đầu giữ';
+          speakVietnamese(`${verb}${sideText}! ${ev.hackCue}`);
         }
         break;
       case 'beep_halfway':

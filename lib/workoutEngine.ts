@@ -5,7 +5,7 @@ export type WorkoutPhase = 'idle' | 'prepare' | 'work' | 'rest' | 'complete';
 
 export type WorkoutCueEvent =
   | { type: 'beep_countdown'; secondsLeft: number }
-  | { type: 'chime_start'; exerciseName: string; hackCue: string; side?: 'Trái' | 'Phải'; setNumber: number; totalSets: number }
+  | { type: 'chime_start'; exerciseName: string; hackCue: string; side?: 'Trái' | 'Phải'; setNumber: number; totalSets: number; isDynamic?: boolean }
   | { type: 'beep_halfway' }
   | { type: 'tone_rest'; nextLabel: string }
   | { type: 'speak_prep'; exerciseName: string; hackCue: string; side?: 'Trái' | 'Phải'; setNumber: number; totalSets: number }
@@ -197,6 +197,7 @@ export function skipCurrentPhase(
           side: current.side,
           setNumber: current.setNumber,
           totalSets: current.totalSets,
+          isDynamic: current.exercise.method === 'dynamic',
         },
       ],
     };
@@ -280,6 +281,7 @@ export function skipCurrentPhase(
         side: nextSegment.side,
         setNumber: nextSegment.setNumber,
         totalSets: nextSegment.totalSets,
+        isDynamic: nextSegment.exercise.method === 'dynamic',
       },
     ],
   };
@@ -338,6 +340,7 @@ export function tickWorkoutSecond(
       side: current.side,
       setNumber: current.setNumber,
       totalSets: current.totalSets,
+      isDynamic: current.exercise.method === 'dynamic',
     });
     return {
       state: {
@@ -433,6 +436,7 @@ export function tickWorkoutSecond(
     side: nextSegment.side,
     setNumber: nextSegment.setNumber,
     totalSets: nextSegment.totalSets,
+    isDynamic: nextSegment.exercise.method === 'dynamic',
   });
   return {
     state: {

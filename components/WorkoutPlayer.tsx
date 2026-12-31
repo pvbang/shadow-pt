@@ -308,7 +308,11 @@ export function WorkoutPlayer({
         };
       case 'work':
         return {
-          label: engine.isPaused ? 'ĐANG TẠM DỪNG' : 'ĐANG GỒNG GIỮ CỰC ĐẠI',
+          label: engine.isPaused
+            ? 'ĐANG TẠM DỪNG'
+            : currentSegment?.exercise.method === 'dynamic'
+            ? 'ĐANG TẬP THEO NHỊP · ĐẾM NHỊP CỦA BẠN'
+            : 'ĐANG GỒNG GIỮ CỰC ĐẠI',
           colorClass: engine.isPaused ? 'text-slate-300' : 'text-emerald-400',
           barClass: 'bg-emerald-500',
           borderClass: 'border-emerald-500/50',
@@ -588,6 +592,11 @@ export function WorkoutPlayer({
                     {currentSegment.exercise.nameEn} · Hiệp {currentSegment.setNumber}/
                     {currentSegment.totalSets}
                   </p>
+                  {currentSegment.exercise.prescription && (
+                    <p className="text-xs sm:text-sm font-semibold text-amber-300 leading-relaxed max-w-md mx-auto">
+                      {currentSegment.exercise.prescription}
+                    </p>
+                  )}
                 </div>
 
                 {/* Idle: session overview + warm-up */}

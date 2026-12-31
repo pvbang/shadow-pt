@@ -105,7 +105,9 @@ test('progressive overload and dynamic facial personalization apply accurately',
 });
 
 test('workout engine transitions through prepare -> work -> halfway -> rest -> complete and supports +10s & skip', () => {
-  const sampleExercises = [WEEKLY_SCHEDULE[0].evening.exercises[3]]; // perSide bicep curl: 3 sets x 15s/side = 6 segments
+  const sampleExercises = WEEKLY_SCHEDULE[0].evening.exercises.filter(
+    (e) => e.id === 'self-resisted-bicep-curl'
+  ); // perSide bicep curl: 3 sets x 15s/side = 6 segments
   const segments = buildWorkoutSegments(sampleExercises, 'right', 5);
   assert.equal(segments.length, 6);
   assert.equal(segments[0].holdSeconds, 20);

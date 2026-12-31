@@ -23,10 +23,13 @@ import {
 } from 'lucide-react';
 import type { BodyMetricEntry, FacialTightSide, ShadowPtState } from '@/lib/types';
 import {
+  calculateBmi,
   calculateStreak,
   getDateKey,
   getFacialDynamicDirective,
+  getProteinTargetGrams,
 } from '@/lib/scheduleLogic';
+import { isValidDateKey } from '@/lib/progressCalendar';
 import {
   exportShadowPtStateJson,
   importShadowPtStateJson,
@@ -44,6 +47,11 @@ interface ProgressSettingsProps {
   onImportState: (state: ShadowPtState) => void;
   onToggleSound: () => void;
   onToggleVoice: () => void;
+  onUpdateProfile: (profile: {
+    heightCm: number;
+    startWeightKg: number;
+    programStartDate: string;
+  }) => void;
 }
 
 const OVERLOAD_PRESETS = [
@@ -63,10 +71,30 @@ export function ProgressSettings({
   onImportState,
   onToggleSound,
   onToggleVoice,
+  onUpdateProfile,
 }: ProgressSettingsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [backupMessage, setBackupMessage] = useState('');
   const [backupError, setBackupError] = useState('');
+
+  const [profileHeightOverride, setProfileHeightOverride] = useState<string | null>(null);
+  const [profileWeightOverride, setProfileWeightOverride] = useState<string | null>(null);
+  const [profileStartOverride, setProfileStartOverride] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState('');
+  const [profileSaved, setProfileSaved] = useState(false);
+  const profileHeightInput = profileHeightOverride ?? String(appState.heightCm);
+  const profileWeightInput = profileWeightOverride ?? String(appState.startWeightKg);
+  const profileStartDateInput = profileStartOverride ?? appState.programStartDate;
+  const previewHeight = Number(profileHeightInput);
+  const previewWeight = Number(profileWeightInput);
+  const previewBmi =
+    Number.isFinite(previewHeight) && Number.isFinite(previewWeight)
+      ? calculateBmi(previewHeight, previewWeight)
+      : 0;
+  const previewProtein =
+    Number.isFinite(previewWeight) && previewWeight > 0
+      ? getProteinTargetGrams(previewWeight)
+      : { min: 0, max: 0 };
   const nowMs = useClientNowMs();
   const todayKey = nowMs !== null ? getDateKey(new Date(nowMs)) : '2026-12-31';
 
@@ -197,6 +225,37 @@ export function ProgressSettings({
         err instanceof Error ? err.message : 'Không đọc được tệp sao lưu.'
       );
     }
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    const heightVal = Number(profileHeightInput);
+    const weightVal = Number(profileWeightInput);
+    if (!Number.isFinite(heightVal) || heightVal < 120 || heightVal > 230) {
+      setProfileError('Chiều cao hợp lệ từ 120 đến 230 cm.');
+      setProfileSaved(false);
+      return;
+    }
+    if (!Number.isFinite(weightVal) || weightVal < 30 || weightVal > 200) {
+      setProfileError('Cân nặng hợp lệ từ 30 đến 200 kg.');
+      setProfileSaved(false);
+      return;
+    }
+    if (!isValidDateKey(profileStartDateInput)) {
+      setProfileError('Ngày bắt đầu lộ trình chưa hợp lệ (định dạng YYYY-MM-DD).');
+      setProfileSaved(false);
+      return;
+    }
+    setProfileError('');
+    onUpdateProfile({
+      heightCm: Math.round(heightVal),
+      startWeightKg: Math.round(weightVal * 10) / 10,
+      programStartDate: profileStartDateInput,
+    });
+    setProfileHeightOverride(null);
+    setProfileWeightOverride(null);
+    setProfileStartOverride(null);
+    setProfileSaved(true);
   };
 
   return (
@@ -638,6 +697,115 @@ export function ProgressSettings({
             </tbody>
           </table>
         </div>
+      </section>
+
+      {/* Personal profile & programme start date */}
+      <section className="rounded-2xl bg-[#111827] border border-[#1F2937] p-6 space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-display text-2xl font-bold text-slate-50">
+            Hồ Sơ Cá Nhân &amp; Ngày Bắt Đầu Lộ Trình
+          </h2>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Dùng để tính BMI và mục tiêu đạm mỗi ngày (1,6–2,2 g/kg). Bạn có thể
+            đặt ngày bắt đầu là <strong className="text-slate-200">01/01/2027</strong>{' '}
+            để lịch 30 ngày và chuỗi ngày tập bắt đầu đúng từ sáng mai.
+          </p>
+        </div>
+
+        <form onSubmit={handleSaveProfile} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label htmlFor="profile-height" className="block text-xs text-slate-400 mb-1.5">
+                Chiều cao (cm)
+              </label>
+              <input
+                id="profile-height"
+                type="number"
+                step="1"
+                min={120}
+                max={230}
+                value={profileHeightInput}
+                onChange={(e) => {
+                  setProfileHeightOverride(e.target.value);
+                  if (profileError) setProfileError('');
+                  if (profileSaved) setProfileSaved(false);
+                }}
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#090D16] border border-[#1F2937] text-sm font-mono text-slate-100 tabular-nums focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="profile-weight" className="block text-xs text-slate-400 mb-1.5">
+                Cân nặng ban đầu (kg)
+              </label>
+              <input
+                id="profile-weight"
+                type="number"
+                step="0.1"
+                min={30}
+                max={200}
+                value={profileWeightInput}
+                onChange={(e) => {
+                  setProfileWeightOverride(e.target.value);
+                  if (profileError) setProfileError('');
+                  if (profileSaved) setProfileSaved(false);
+                }}
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#090D16] border border-[#1F2937] text-sm font-mono text-slate-100 tabular-nums focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="profile-start-date" className="block text-xs text-slate-400 mb-1.5">
+                Ngày bắt đầu lộ trình
+              </label>
+              <input
+                id="profile-start-date"
+                type="date"
+                value={profileStartDateInput}
+                onChange={(e) => {
+                  setProfileStartOverride(e.target.value);
+                  if (profileError) setProfileError('');
+                  if (profileSaved) setProfileSaved(false);
+                }}
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#090D16] border border-[#1F2937] text-sm font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
+            <span>
+              BMI xem trước:{' '}
+              <strong className="font-mono text-emerald-400">
+                {previewBmi > 0 ? previewBmi.toFixed(1) : '—'}
+              </strong>
+            </span>
+            <span>
+              Đạm mục tiêu:{' '}
+              <strong className="font-mono text-amber-300">
+                {previewProtein.min}–{previewProtein.max} g/ngày
+              </strong>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-bold text-sm transition-colors cursor-pointer"
+            >
+              Lưu hồ sơ &amp; ngày bắt đầu
+            </button>
+            {profileError && (
+              <p className="flex items-center gap-1.5 text-xs text-rose-400" role="alert">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{profileError}</span>
+              </p>
+            )}
+            {profileSaved && !profileError && (
+              <p className="flex items-center gap-1.5 text-xs text-emerald-400">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Đã lưu hồ sơ và ngày bắt đầu lộ trình.</span>
+              </p>
+            )}
+          </div>
+        </form>
       </section>
 
       {/* Audio preferences + Data backup */}

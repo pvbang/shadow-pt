@@ -4,6 +4,7 @@ export type FacialTightSide = 'left' | 'right' | 'unknown';
 export type ExerciseMethod =
   | 'yielding'
   | 'overcoming'
+  | 'dynamic'
   | 'facial'
   | 'mobility'
   | 'pelvic';
@@ -39,7 +40,12 @@ export type PoseKey =
   | 'full-stretch'
   | 'kegel-hold'
   | 'reverse-kegel'
-  | 'glute-bridge';
+  | 'glute-bridge'
+  | 'towel-row'
+  | 'side-plank'
+  | 'dead-bug'
+  | 'split-squat'
+  | 'lateral-raise';
 
 export interface ExerciseItem {
   id: string;
@@ -70,6 +76,11 @@ export interface ExerciseItem {
   benefit?: string;
   /** How to breathe while holding. */
   breathingCue?: string;
+  /**
+   * Rep-based / tempo prescription (e.g. "3 hiệp × 6–10 nhịp · 3s xuống").
+   * For dynamic exercises `holdSeconds` is the work window per set on the timer.
+   */
+  prescription?: string;
 }
 
 export interface SessionPlan {
@@ -145,6 +156,9 @@ export interface ShadowPtState {
   rkcMaxHoldBestSeconds: number;
   /** First day of the 30-day checklist (YYYY-MM-DD); set on first run. */
   programStartDate: string;
+  /** Personal profile used for BMI / protein targets. */
+  heightCm: number;
+  startWeightKg: number;
 }
 
 export type KnowledgeCategory =
@@ -154,7 +168,8 @@ export type KnowledgeCategory =
   | 'Lệch mặt'
   | 'Core kiểm soát'
   | 'Quy tắc lịch & tập bù'
-  | 'Phục hồi & An toàn';
+  | 'Phục hồi & An toàn'
+  | 'Lộ trình 12 tháng';
 
 export interface KnowledgeSection {
   heading: string;

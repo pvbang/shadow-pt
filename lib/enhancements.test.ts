@@ -8,11 +8,14 @@ import {
   MEAL_PLAN_7_DAYS,
 } from './knowledgeData';
 import {
+  calculateBmi,
   calculateStreak,
   estimateSessionDurationSeconds,
   estimateSessionMinutes,
+  formatExerciseDose,
   getEffectiveHoldSeconds,
   getPersonalizedExercise,
+  getProteinTargetGrams,
   upsertCompletedSession,
 } from './scheduleLogic';
 import {
@@ -458,9 +461,105 @@ test('knowledge hub data is complete: categories, articles, tips, 7-day Vietname
 });
 
 test('habits cover nutrition, movement and recovery', () => {
-  assert.ok(DAILY_HABITS.length >= 8);
+  assert.ok(DAILY_HABITS.length >= 10);
   const categories = new Set(DAILY_HABITS.map((h) => h.category));
   assert.ok(categories.has('Dinh dưỡng'));
   assert.ok(categories.has('Vận động'));
   assert.ok(categories.has('Phục hồi'));
+  assert.ok(DAILY_HABITS.some((h) => h.id === 'daily_brisk_walk'));
+  assert.ok(DAILY_HABITS.some((h) => h.id === 'protein_target'));
+});
+
+test('hybrid dynamic block: new exercises are scheduled, prescribed and unaffected by hold overload', () => {
+  const ids = new Set(allExercises.map((e) => e.id));
+  for (const id of [
+    'tempo-pushup',
+    'towel-sliding-row',
+    'self-resisted-lateral-raise',
+    'side-plank-hold',
+    'dead-bug-control',
+    'split-squat',
+    'single-leg-glute-bridge',
+  ]) {
+    assert.ok(ids.has(id), `missing new exercise ${id}`);
+  }
+
+  const dynamicIds = new Set(
+    allExercises.filter((e) => e.method === 'dynamic').map((e) => e.id)
+  );
+  assert.ok(dynamicIds.has('tempo-pushup'));
+  assert.ok(dynamicIds.has('towel-sliding-row'));
+  assert.ok(dynamicIds.has('dead-bug-control'));
+  assert.ok(dynamicIds.has('split-squat'));
+  assert.ok(dynamicIds.has('single-leg-glute-bridge'));
+
+  for (const ex of allExercises) {
+    if (ex.method !== 'dynamic') continue;
+    assert.ok((ex.prescription ?? '').length > 10, `${ex.id} needs prescription`);
+    assert.equal(getEffectiveHoldSeconds(ex, 15), ex.holdSeconds);
+    assert.match(formatExerciseDose(ex), /Nghỉ/);
+  }
+
+  // RKC morning frequency lowered to at most 5 days/week for lower-back recovery.
+  const morningRkcDays = WEEKLY_SCHEDULE.filter((d) =>
+    d.morning.exercises.some((e) => e.id === 'rkc-plank')
+  ).length;
+  assert.ok(morningRkcDays <= 5 && morningRkcDays >= 4, `rkc mornings ${morningRkcDays}`);
+
+  // Mon/Thu evening now includes dynamic push + towel row; Tue/Fri has lateral raise + single-leg bridge; Wed/Sat has split squat.
+  for (const dayIdx of [0, 3]) {
+    const ev = WEEKLY_SCHEDULE[dayIdx].evening.exercises.map((e) => e.id);
+    assert.ok(ev.includes('tempo-pushup'));
+    assert.ok(ev.includes('towel-sliding-row'));
+  }
+  for (const dayIdx of [1, 4]) {
+    const ev = WEEKLY_SCHEDULE[dayIdx].evening.exercises.map((e) => e.id);
+    assert.ok(ev.includes('self-resisted-lateral-raise'));
+    assert.ok(ev.includes('single-leg-glute-bridge'));
+    assert.ok(ev.includes('side-plank-hold'));
+  }
+  for (const dayIdx of [2, 5]) {
+    const ev = WEEKLY_SCHEDULE[dayIdx].evening.exercises.map((e) => e.id);
+    assert.ok(ev.includes('split-squat'));
+  }
+});
+
+test('personal profile helpers compute BMI and protein target for 169cm / 63kg', () => {
+  assert.equal(calculateBmi(169, 63), 22.1);
+  const protein = getProteinTargetGrams(63);
+  assert.equal(protein.min, 101);
+  assert.equal(protein.max, 139);
+  assert.equal(calculateBmi(0, 63), 0);
+
+  const defaults = getDefaultShadowPtState('2027-01-01');
+  assert.equal(defaults.heightCm, 169);
+  assert.equal(defaults.startWeightKg, 63);
+  assert.equal(defaults.programStartDate, '2027-01-01');
+
+  const custom = normalizeShadowPtState(
+    { heightCm: 175, startWeightKg: 70.5, programStartDate: '2027-01-01' },
+    '2026-12-31'
+  );
+  assert.equal(custom.heightCm, 175);
+  assert.equal(custom.startWeightKg, 70.5);
+  assert.equal(custom.programStartDate, '2027-01-01');
+
+  const fallback = normalizeShadowPtState({ heightCm: 50, startWeightKg: 999 }, '2026-12-31');
+  assert.equal(fallback.heightCm, 169);
+  assert.equal(fallback.startWeightKg, 63);
+});
+
+test('12-month roadmap article exists with 4 phases and a 2027 start date', () => {
+  const article = KNOWLEDGE_ARTICLES.find((a) => a.id === 'year-roadmap-2027');
+  assert.ok(article);
+  assert.equal(article.category, 'Lộ trình 12 tháng');
+  assert.ok(KNOWLEDGE_CATEGORIES.includes('Lộ trình 12 tháng'));
+  const text = JSON.stringify(article);
+  assert.match(text, /1\/1\/2027/);
+  assert.match(text, /Tháng 1–2/);
+  assert.match(text, /Tháng 3–5/);
+  assert.match(text, /Tháng 6–9/);
+  assert.match(text, /Tháng 10–12/);
+  assert.match(text, /169cm/);
+  assert.match(text, /63kg/);
 });

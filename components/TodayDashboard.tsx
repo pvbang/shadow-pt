@@ -28,14 +28,17 @@ import type {
 } from '@/lib/types';
 import { DAILY_HABITS } from '@/lib/workoutData';
 import {
+  calculateBmi,
   calculateStreak,
   estimateSessionMinutes,
   formatCountdownHms,
+  formatExerciseDose,
   getDateKey,
   getDayPlan,
   getEffectiveSessionDateKey,
   getFacialDynamicDirective,
   getPersonalizedExercise,
+  getProteinTargetGrams,
   getTimeAwareContext,
   getTodayDayId,
 } from '@/lib/scheduleLogic';
@@ -102,6 +105,16 @@ export function TodayDashboard({
   );
 
   const facialDirective = getFacialDynamicDirective(appState.facialTightSide);
+
+  const sortedMetrics = [...appState.bodyMetrics].sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+  const currentWeightKg = sortedMetrics.length
+    ? sortedMetrics[sortedMetrics.length - 1].weightKg
+    : appState.startWeightKg;
+  const heightCm = appState.heightCm;
+  const bmi = calculateBmi(heightCm, currentWeightKg);
+  const proteinTarget = getProteinTargetGrams(currentWeightKg);
 
   const makeupBanner = now
     ? getTodayMakeupBanner(
@@ -353,9 +366,8 @@ export function TodayDashboard({
                         <p className="text-sm font-medium text-slate-100 truncate">
                           {idx + 1}. {ex.nameVi}
                         </p>
-                        <p className="text-xs text-slate-400 tabular-nums mt-0.5">
-                          {ex.sets} hiệp × {ex.holdSeconds}s
-                          {ex.perSide ? '/tay' : ''} · Nghỉ {ex.restSeconds}s
+                        <p className="text-xs text-slate-400 tabular-nums mt-0.5 leading-relaxed">
+                          {formatExerciseDose(ex)}
                         </p>
                       </div>
                       <button
@@ -558,6 +570,42 @@ export function TodayDashboard({
           </button>
         </div>
 
+        {/* Personal profile strip */}
+        <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div>
+            <p className="text-[11px] text-slate-400">Chiều cao</p>
+            <p className="font-mono text-lg font-bold text-slate-100 tabular-nums">
+              {heightCm} <span className="text-xs font-normal text-slate-400">cm</span>
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">Cân nặng hiện tại</p>
+            <p className="font-mono text-lg font-bold text-slate-100 tabular-nums">
+              {currentWeightKg.toFixed(1)}{' '}
+              <span className="text-xs font-normal text-slate-400">kg</span>
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">BMI</p>
+            <p className="font-mono text-lg font-bold text-emerald-400 tabular-nums">
+              {bmi.toFixed(1)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">Đạm mục tiêu/ngày</p>
+            <p className="font-mono text-lg font-bold text-amber-300 tabular-nums">
+              {proteinTarget.min}–{proteinTarget.max}{' '}
+              <span className="text-xs font-normal text-slate-400">g</span>
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">Đi bộ mục tiêu</p>
+            <p className="font-mono text-lg font-bold text-sky-300 tabular-nums">
+              8–10k <span className="text-xs font-normal text-slate-400">bước</span>
+            </p>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
             <p className="text-xs font-bold text-lime-400 flex items-center gap-1.5">
@@ -565,8 +613,9 @@ export function TodayDashboard({
               <span>Ăn uống nhanh</span>
             </p>
             <p className="text-xs text-slate-300 leading-relaxed">
-              1/2 đĩa rau – 1/4 đạm nạc – 1/4 tinh bột chậm; đạm ~1,6–2,2 g/kg
-              cân nặng; uống 2–2,5 lít nước; cắt đường lỏng.
+              1/2 đĩa rau – 1/4 đạm nạc – 1/4 tinh bột chậm; đạm{' '}
+              {proteinTarget.min}–{proteinTarget.max}g/ngày (1,6–2,2 g/kg);
+              uống 2–2,5 lít nước; cắt đường lỏng.
             </p>
           </div>
           <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
@@ -575,8 +624,8 @@ export function TodayDashboard({
               <span>Vận động cả ngày</span>
             </p>
             <p className="text-xs text-slate-300 leading-relaxed">
-              7.000–10.000 bước/ngày; đi bộ 10 phút sau mỗi bữa ăn; cứ 45–60
-              phút ngồi thì đứng lên vươn vai 2 phút.
+              Đi bộ nhanh 20–30 phút/ngày (8.000–10.000 bước); đi bộ 10 phút
+              sau bữa ăn; cứ 45–60 phút ngồi thì đứng lên vươn vai 2 phút.
             </p>
           </div>
           <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
@@ -585,8 +634,8 @@ export function TodayDashboard({
               <span>Phục hồi &amp; giấc ngủ</span>
             </p>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Ngủ đủ 7–8 tiếng, nằm ngửa, không cắn chặt răng. Chủ Nhật là ngày
-              phục hồi chủ động — Ca Tối có thể nghỉ không cần bù.
+              Ngủ đủ 7–8 tiếng, nằm ngửa, không cắn chặt răng. Chủ Nhật phục hồi
+              chủ động. Lộ trình 12 tháng tới 6 múi: xem trong Cẩm nang.
             </p>
           </div>
         </div>

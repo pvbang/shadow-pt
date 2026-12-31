@@ -27,6 +27,8 @@ export function getDefaultShadowPtState(startDate = ''): ShadowPtState {
     soundEnabled: true,
     rkcMaxHoldBestSeconds: 45,
     programStartDate: startDate,
+    heightCm: 169,
+    startWeightKg: 63,
   };
 }
 
@@ -132,6 +134,8 @@ export function normalizeShadowPtState(
 
   const overload = Number(raw.overloadBonusSeconds);
   const rkc = Number(raw.rkcMaxHoldBestSeconds);
+  const heightCm = Number(raw.heightCm);
+  const startWeightKg = Number(raw.startWeightKg);
   const customYoutubeUrls: Record<string, string> = {};
   if (isRecord(raw.customYoutubeUrls)) {
     for (const [key, value] of Object.entries(raw.customYoutubeUrls)) {
@@ -163,6 +167,14 @@ export function normalizeShadowPtState(
       typeof raw.programStartDate === 'string' && isValidDateKey(raw.programStartDate)
         ? raw.programStartDate
         : fallbackStartDate,
+    heightCm:
+      Number.isFinite(heightCm) && heightCm >= 120 && heightCm <= 230
+        ? Math.round(heightCm)
+        : defaults.heightCm,
+    startWeightKg:
+      Number.isFinite(startWeightKg) && startWeightKg >= 30 && startWeightKg <= 200
+        ? Math.round(startWeightKg * 10) / 10
+        : defaults.startWeightKg,
   };
 }
 

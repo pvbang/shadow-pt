@@ -9,6 +9,7 @@ import {
   Heart,
   HeartPulse,
   CalendarCheck,
+  CalendarRange,
   ShieldCheck,
   Lightbulb,
   ChevronDown,
@@ -33,6 +34,7 @@ const CATEGORY_ICONS: Record<KnowledgeCategory, typeof BookOpen> = {
   'Core kiểm soát': HeartPulse,
   'Quy tắc lịch & tập bù': CalendarCheck,
   'Phục hồi & An toàn': ShieldCheck,
+  'Lộ trình 12 tháng': CalendarRange,
 };
 
 const CATEGORY_ACCENTS: Record<KnowledgeCategory, string> = {
@@ -43,6 +45,7 @@ const CATEGORY_ACCENTS: Record<KnowledgeCategory, string> = {
   'Core kiểm soát': 'text-amber-400',
   'Quy tắc lịch & tập bù': 'text-violet-400',
   'Phục hồi & An toàn': 'text-teal-400',
+  'Lộ trình 12 tháng': 'text-orange-400',
 };
 
 export function KnowledgeHub() {

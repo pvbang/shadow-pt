@@ -353,6 +353,99 @@ export function ExercisePoseSvg({ poseKey, className = 'w-full h-36' }: Exercise
           </>
         );
 
+      case 'towel-row':
+        return (
+          <>
+            {floor}
+            {/* Prone figure pulling a towel toward the waist */}
+            <circle cx="44" cy="70" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M52 76 L150 98" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            <path d="M66 80 L86 94" stroke="#CBD5E1" strokeWidth="3.2" fill="none" strokeLinecap="round" />
+            <path d="M74 78 L100 72 L126 86" stroke="#CBD5E1" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Towel under hands */}
+            <rect x="98" y="94" width="30" height="6" rx="3" fill="#10B981" fillOpacity="0.35" stroke="#10B981" strokeWidth="2" />
+            {/* Pull arrow toward waist */}
+            <path d="M150 84 L118 84 M126 79 L118 84 L126 89" stroke="#F59E0B" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="150" y="64" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">KÉO VỀ EO</text>
+            <text x="150" y="77" fill="#10B981" fontSize="8" fontFamily="monospace">SIẾT XÔ 1 GIÂY</text>
+          </>
+        );
+
+      case 'side-plank':
+        return (
+          <>
+            {floor}
+            {/* Side plank on forearm, hips lifted, straight line */}
+            <circle cx="50" cy="76" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M58 82 L76 84 L190 101" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Supporting forearm on floor */}
+            <path d="M76 84 L76 104 L46 104" stroke="#CBD5E1" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Oblique tension zone */}
+            <ellipse cx="118" cy="88" rx="16" ry="7" fill="#10B981" fillOpacity="0.28" stroke="#10B981" strokeWidth="2.2" />
+            <path d="M118 80 L118 62 M113 68 L118 62 L123 68" stroke="#F59E0B" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="136" y="62" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">HÔNG CAO</text>
+            <text x="136" y="75" fill="#10B981" fontSize="8" fontFamily="monospace">SIẾT EO BÊN</text>
+          </>
+        );
+
+      case 'dead-bug':
+        return (
+          <>
+            {floor}
+            {/* Supine dead bug: opposite arm and leg extended, low back glued */}
+            <circle cx="44" cy="96" r="7.5" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M52 99 L122 99" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            {/* Raised arm and bent leg */}
+            <path d="M74 97 L74 68" stroke="#CBD5E1" strokeWidth="3.2" fill="none" strokeLinecap="round" />
+            <path d="M118 97 L148 70 L170 70" stroke="#CBD5E1" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Extended arm and leg */}
+            <path d="M66 97 L36 86" stroke="#CBD5E1" strokeWidth="3" fill="none" strokeLinecap="round" strokeOpacity="0.75" />
+            <path d="M120 99 L182 94" stroke="#CBD5E1" strokeWidth="3" fill="none" strokeLinecap="round" strokeOpacity="0.75" />
+            {/* Core brace highlight */}
+            <line x1="76" y1="99" x2="112" y2="99" stroke="#10B981" strokeWidth="5" strokeLinecap="round" />
+            <text x="130" y="112" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">LƯNG DÁN SÀN</text>
+          </>
+        );
+
+      case 'split-squat':
+        return (
+          <>
+            {floor}
+            {/* Lunge split squat: front knee ~90, back knee lowering */}
+            <circle cx="118" cy="28" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M116 36 L114 72" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            {/* Front leg */}
+            <path d="M114 72 L154 74 L156 105" stroke="#CBD5E1" strokeWidth="3.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Back leg */}
+            <path d="M114 72 L80 94 L60 105" stroke="#CBD5E1" strokeWidth="3.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Front quad highlight + arrows */}
+            <line x1="118" y1="72" x2="150" y2="74" stroke="#10B981" strokeWidth="5" strokeLinecap="round" />
+            <path d="M178 66 L178 94 M173 88 L178 94 L183 88" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="180" y="56" fill="#F59E0B" fontSize="8" fontFamily="monospace">HẠ 3s</text>
+            <text x="164" y="110" fill="#10B981" fontSize="8" fontFamily="monospace">GỐI 90°</text>
+          </>
+        );
+
+      case 'lateral-raise':
+        return (
+          <>
+            {floor}
+            {/* Standing front view: upper arm horizontal, elbow 90, other hand pressing down */}
+            <circle cx="112" cy="26" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M112 35 L112 82" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            <path d="M112 82 L98 105 M112 82 L126 105" stroke="#CBD5E1" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+            {/* Lifting arm: shoulder to elbow horizontal, forearm up */}
+            <path d="M112 44 L154 44 L154 20" stroke="#CBD5E1" strokeWidth="3.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Other arm pressing down on elbow */}
+            <path d="M112 46 L134 58 L148 48" stroke="#CBD5E1" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Lateral delt highlight + lift arrow */}
+            <ellipse cx="128" cy="44" rx="12" ry="6" fill="#10B981" fillOpacity="0.3" stroke="#10B981" strokeWidth="2" />
+            <path d="M170 62 L170 38 M165 44 L170 38 L175 44" stroke="#F59E0B" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="180" y="50" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">ĐẨY NGANG</text>
+            <text x="180" y="63" fill="#10B981" fontSize="8" fontFamily="monospace">VAI GIỮA</text>
+          </>
+        );
+
       case 'full-stretch':
       default:
         return (

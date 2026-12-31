@@ -8,6 +8,7 @@ export const KNOWLEDGE_CATEGORIES: KnowledgeCategory[] = [
   'Core kiểm soát',
   'Quy tắc lịch & tập bù',
   'Phục hồi & An toàn',
+  'Lộ trình 12 tháng',
 ];
 
 export const DAILY_TIPS: string[] = [
@@ -97,6 +98,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
     readMinutes: 4,
     quickRules: [
       'Mỗi hiệp gồng 20–40 giây ở mức 80–90% sức tối đa (RPE 8–9).',
+      'Kết hợp gồng tĩnh + bài động có tempo (chống đẩy chậm, kéo khăn, split squat) để tăng cơ toàn biên độ.',
       'Thở đều trong suốt hiệp — không nín thở đến đỏ mặt.',
       'Chất lượng gồng > thời gian: lúc bắt đầu run cơ là lúc cơ đang làm việc thật.',
     ],
@@ -124,6 +126,8 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
           'Thời gian giữ 20–40 giây/hiệp (bài tự kháng lực 10–20 giây). Nghỉ 25–40 giây giữa hiệp để giữ chất lượng.',
           'Tổng 3–4 hiệp/bài. Khi giữ đủ thời gian mà thấy nhẹ (RPE ≤ 6) → tăng tiến +5 giây trong Cài đặt.',
           'Không tập cùng một nhóm cơ quá mạnh hai ngày liên tiếp — lịch tuần đã chia sẵn Ngực–Lưng (T2/T5), Vai–Lưng giữa (T3/T6), Tổng lực (T4/T7).',
+          'Vì sao lộ trình hiện tại có thêm bài động? Gồng tĩnh chỉ mạnh ở đúng góc giữ; thêm 1–2 bài động tempo (chống đẩy chậm, kéo khăn trượt sàn, split squat) giúp cơ phát triển toàn biên độ, dễ đo tiến bộ bằng số nhịp và tạo nền tảng khớp – gân vững hơn.',
+          'Bài động có tempo vẫn giữ tinh thần "ít cử động": mỗi nhịp chậm 3–4 giây, chỉ cần 6–10 nhịp là đủ căng cả hiệp, không bật nhảy, không ồn.',
         ],
       },
       {
@@ -148,8 +152,19 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       'Thâm hụt 300–500 kcal/ngày để giảm 0,3–0,5 kg/tuần mà vẫn giữ cơ.',
       'Bụng phẳng = giảm mỡ tổng + TVA săn + ít đầy hơi (giảm muối, đường lỏng, ăn chậm).',
       'Kiên trì 8–12 tuần mới thấy vòng bụng giảm rõ 3–6 cm.',
+      'Với 169cm – 63kg (BMI 22,1): bạn thuộc dạng "gầy nhưng hơi mềm bụng" — mục tiêu đúng là tái tạo thân hình (tăng cơ – giảm mỡ), không phải giảm cân mạnh.',
     ],
     sections: [
+      {
+        heading: 'Con số của bạn: 169cm – 63kg (BMI 22,1)',
+        bullets: [
+          'Cân nặng đã ở vùng lý tưởng — đừng cố giảm xuống dưới 58–60kg vì sẽ mất cơ, người gầy tóp chứ không lộ 6 múi đẹp.',
+          'Mục tiêu thực tế: giữ cân quanh 60–62kg trong 3–4 tháng đầu, giảm vòng bụng 4–7cm nhờ mỡ giảm – cơ tăng (tái tạo). Tỉ lệ mỡ nam để lộ 6 múi thường khoảng 12–14% (tuỳ cơ địa và độ dày cơ bụng).',
+          'Vòng bụng nên đưa về dưới 80–82cm (ngưỡng nguy cơ theo tỉ lệ vòng bụng/chiều cao là 84,5cm). Đo sáng bụng đói ngang rốn mỗi tuần.',
+          'Tốc độ hợp lý: vòng bụng –0,5 đến –1cm/tuần; cân nặng có thể đứng yên vài tuần là bình thường khi cơ tăng bù mỡ giảm — hãy nhìn vòng bụng, ảnh chụp và số nhịp chống đẩy.',
+          'Mốc kỳ vọng: 4–8 tuần thấy bụng phẳng hơn – tay vai săn rõ; 3–4 tháng thấy bụng trên có nét khi gồng; 6–10 tháng 6 múi lộ rõ khi thả lỏng nếu duy trì ăn đủ đạm + tập đều.',
+        ],
+      },
       {
         heading: '3 yếu tố tạo nên vòng bụng',
         bullets: [
@@ -161,7 +176,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       {
         heading: 'Cách tính khẩu phần nhanh, không cần app',
         bullets: [
-          'Đạm: 1,6–2,2 g/kg cân nặng/ngày (ví dụ 70kg → 112–154g). Chia đều 3–4 bữa, mỗi bữa ~30–40g.',
+          'Đạm: 1,6–2,2 g/kg cân nặng/ngày — với bạn 63kg là khoảng 100–140g/ngày (mục tiêu ngọt: ~120g). Chia đều 3–4 bữa, mỗi bữa 30–40g.',
           'Tinh bột: chọn loại không tinh luyện (gạo lứt, yến mạch, khoai lang, bánh mì nguyên cám), giảm vào bữa tối nếu ít vận động.',
           'Chất béo: 0,6–0,8 g/kg từ dầu oliu, hạt, cá béo, lòng đỏ trứng — tránh đồ chiên rán, đồ ăn nhanh.',
           'Rau: 300–500g/ngày, chiếm 1/2 đĩa mỗi bữa chính.',
@@ -187,6 +202,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
     readMinutes: 5,
     quickRules: [
       '1/2 đĩa rau – 1/4 đạm nạc – 1/4 tinh bột chậm, thêm 1 thìa nhỏ chất béo tốt.',
+      'Với 63kg: đạm ~100–140g/ngày, nước 2–2,5 lít, năng lượng quanh mức duy trì ~2.000–2.300 kcal (tùy mức vận động).',
       'Tập sáng xong ăn sáng giàu đạm trong vòng 60–90 phút.',
       'Cắt đường lỏng trước tiên — hiệu quả giảm mỡ bụng nhanh hơn bất kỳ bài tập nào.',
     ],
@@ -199,6 +215,16 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
           'Bữa chiều 16:00–17:00 (nếu đói): sữa chua không đường / trứng luộc / trái cây ít ngọt. Tránh ăn quá no sát giờ Ca Tối 18:00 — nếu ăn tối trước tập, cách 60–90 phút và giảm dầu mỡ.',
           '18:00–20:00 Ca Tối: nếu tập xong mới ăn, ăn nhẹ nhàng (50–70% lượng bữa tối). Nếu tập muộn sau 19:45, bữa sau tập chỉ nên gồm đạm + rau, hạn chế tinh bột nhiều.',
           'Sau 21:00 không cần ăn khuya; nếu đói cồn cào 1 cốc sữa ấm không đường hoặc 1 hộp sữa chua không đường.',
+        ],
+      },
+      {
+        heading: 'Con số & cách chia đạm cho 169cm – 63kg',
+        bullets: [
+          'Mục tiêu đạm ~120g/ngày: ví dụ sáng 2 trứng + 1 hộp sữa chua Hy Lạp (~25g), trưa 150g ức gà/cá (~35g), phụ 1 hộp sữa đậu nành không đường + trứng (~15g), tối 150g cá/thịt nạc/đậu phụ (~35g) — tổng ~110–125g.',
+          'Năng lượng: ước tính duy trì của bạn khoảng 2.000–2.300 kcal/ngày tùy mức đi bộ – vận động. Giai đoạn tái tạo: ăn quanh mức duy trì, và nếu sau 2 tuần vòng bụng không nhích thì giảm nhẹ 200–300 kcal (đừng cắt sâu).',
+          'Giai đoạn siết 6 múi (nếu cần, thường từ tháng thứ 5–9): thâm hụt nhẹ 300–400 kcal để giảm 0,25–0,4 kg/tuần, vẫn giữ đạm 110–130g để không mất cơ.',
+          'Không cần bữa ăn hoàn hảo: giữ đủ 3 bữa + 1 bữa phụ, mỗi bữa có một nguồn đạm rõ ràng và một nắm rau. Khi đi ăn ngoài, gọi món nướng/hấp/luộc, bớt cơm, thêm rau.',
+          'Thực đơn 7 ngày bên dưới được thiết kế cho ~63kg, khoảng 1.800–2.100 kcal và ~100–120g đạm; tăng nhẹ khẩu phần nếu bạn đi bộ nhiều hoặc thấy quá đói.',
         ],
       },
       {
@@ -552,6 +578,86 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
           'Kỷ lục RKC Plank (giây) — kiểm tra Chủ Nhật, tăng dần là thấy rõ sức mạnh lõi.',
           'Cảm giác năng lượng, giấc ngủ, mức tăng tiến hiện tại, số buổi hoàn thành/tuần.',
           'Ảnh chụp trước – sau mỗi 2 tuần cùng góc, cùng ánh sáng.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'year-roadmap-2027',
+    category: 'Lộ trình 12 tháng',
+    title: 'Lộ trình 12 tháng 2027: từ 169cm – 63kg đến thân hình 6 múi khỏe đẹp',
+    summary:
+      'Kế hoạch năm cho người gầy nhưng hơi mềm bụng: tái tạo thân hình (tăng cơ – giảm mỡ) bằng đúng 2 khung giờ tập trong app + đi bộ + ăn đủ đạm, không cần phòng gym.',
+    readMinutes: 8,
+    quickRules: [
+      'Mục tiêu là tái tạo: giữ cân quanh 60–62kg, giảm vòng bụng 4–7cm, tăng cơ ở ngực – xô – vai – tay – chân.',
+      'Chỉ cần 2 khung giờ trong app + 20–30 phút đi bộ + ngủ 7–8 tiếng + ~120g đạm/ngày.',
+      'Mỗi 4–6 tuần có 1 tuần nhẹ (deload); đau nhói khớp thì dừng – không cố.',
+      '6 múi là kết quả của mỡ thấp (~12–14%) + cơ bụng dày: cần 6–10 tháng kiên trì, không phải vài tuần.',
+    ],
+    sections: [
+      {
+        heading: 'Xuất phát điểm của bạn: 169cm – 63kg (BMI 22,1)',
+        bullets: [
+          'Cân nặng đã chuẩn — không cần giảm cân mạnh. Vấn đề chỉ là tỷ lệ cơ/mỡ: ngực – xô – vai – tay còn mỏng nên mỡ bụng "hơi bép" trông rõ hơn.',
+          'Chiến lược đúng: tái tạo thân hình — ăn đủ đạm (~100–140g/ngày, mục tiêu ngọt ~120g), năng lượng quanh mức duy trì 2.000–2.300 kcal, tập sức mạnh tại nhà và đi bộ nhiều hơn.',
+          'Vòng bụng là thước đo chính (mục tiêu dưới 80–82cm; ngưỡng nguy cơ theo chiều cao là 84,5cm). Cân nặng có thể đứng yên 2–4 tuần khi cơ tăng bù mỡ giảm — bình thường.',
+          '"Nỗ lực tối thiểu" = chỉ làm những việc hiệu quả nhất: đúng 2 buổi theo app (17–18 phút sáng, 30–33 phút tối), đi bộ 20–30 phút, ngủ đủ, không bỏ buổi vì lỡ vài ngày (theo quy tắc tập bù). Không cần thêm bài khác.',
+        ],
+      },
+      {
+        heading: 'Giai đoạn 1 — Tháng 1–2 (1/1/2027 – 28/2/2027): Nền tảng & đánh thức cơ',
+        bullets: [
+          'Trọng tâm: học kỹ thuật sạch, tạo thói quen, cảm nhận đúng cơ gồng. Giữ Tăng tiến +0s trong 2 tuần đầu, sau đó +5s khi thấy nhẹ (RPE ≤7).',
+          'Mốc sức mạnh cần đạt: RKC Plank 45–60 giây; Tempo Push-Up 6–8 nhịp sạch; Towel Row 8–10 nhịp có cảm nhận cơ xô; Split Squat 8–10 nhịp mỗi chân; Side Plank 20–25 giây/bên.',
+          'Vận động & ăn: đi bộ nhanh 20–25 phút/ngày (mục tiêu 7.000–8.000 bước), đạm 100–120g/ngày, nước 2–2,5 lít, ngủ 7–8 tiếng.',
+          'Kỳ vọng cuối tháng 2: vòng bụng giảm 3–5cm; người khỏe hơn, tay – ngực – vai săn rõ; cân nặng 60,5–62,5kg; bụng phẳng hơn rõ khi đứng thẳng.',
+        ],
+      },
+      {
+        heading: 'Giai đoạn 2 — Tháng 3–5 (3/2027 – 5/2027): Tăng tải & dựng khung hình chữ V',
+        bullets: [
+          'Trọng tâm: tăng độ khó thay vì chỉ cộng giây. Chống đẩy tempo: tăng lên 10–12 nhịp rồi chuyển sang chân kê cao trên ghế/giường (decline) hoặc archer push-up. Towel Row: 12–15 nhịp chậm hơn; nếu nhà có bàn chắc có thể chuyển dần sang row dưới bàn (inverted row). Split Squat: thêm bước dài hơn hoặc gác chân sau lên ghế (Bulgarian) khi đã vững.',
+          'Vai rộng & lõi: Self-Resisted Lateral Raise tăng lên 20–25 giây/bên; Pseudo-Planche Lean +5s mỗi 1–2 tuần tới trần 40–45 giây; Side Plank 35–40 giây/bên; V-Sit 35–40 giây.',
+          'Nguyên tắc tăng tiến: mỗi 1–2 tuần chỉ nâng 1 thứ (số nhịp, thời gian giữ, độ khó đòn bẩy). Sau 4–6 tuần làm 1 tuần deload: giảm 1/3 số hiệp, Tăng tiến về +0s.',
+          'Vận động & ăn: 8.000–10.000 bước/ngày; giữ đạm 110–130g; nếu vòng bụng đứng yên 2 tuần liên tiếp, giảm nhẹ 200–300 kcal (bớt tinh bột bữa tối, không bỏ đạm).',
+          'Kỳ vọng cuối tháng 5: cân 60–62kg; vòng bụng giảm tổng 5–7cm; vai – xô – tay rõ nét khi mặc áo; bụng trên bắt đầu lộ nét khi siết nhẹ dưới ánh sáng tốt.',
+        ],
+      },
+      {
+        heading: 'Giai đoạn 3 — Tháng 6–9 (6/2027 – 9/2027): Siết nét & dần lộ 6 múi',
+        bullets: [
+          'Trọng tâm: giảm nốt lớp mỡ bụng dưới trong khi giữ cơ. Giữ cường độ bài tập như giai đoạn 2, thêm biến thể: Hollow Rock thay một hiệp Hollow Hold; Leg Flutter nâng chân thấp hơn nếu lưng vẫn dán sàn; Slow Mountain Climber nhanh dần nhưng vẫn có dừng.',
+          'Đi bộ nhanh 30–40 phút/ngày hoặc 9.000–11.000 bước; nếu vòng bụng chững 3 tuần thì thâm hụt nhẹ 300–400 kcal (giảm ~0,25–0,4kg/tuần) và tăng đạm lên ~2g/kg (120–130g).',
+          'Không bỏ các nhóm cơ khác: ngực – xô – vai – chân vẫn là bộ khung giữ cho 6 múi trông đẹp và cơ thể khỏe chứ không gầy tóp.',
+          'Kỳ vọng cuối tháng 9: tỉ lệ mỡ ước ~14–16%; 6 múi lộ rõ khi gồng/ánh sáng tốt; vòng bụng ~76–79cm; cánh tay, vai, ngực đầy hơn rõ rệt so với ảnh tháng 1.',
+        ],
+      },
+      {
+        heading: 'Giai đoạn 4 — Tháng 10–12 (10/2027 – 12/2027): Duy trì & đỉnh cao cuối năm',
+        bullets: [
+          'Mục tiêu: giữ thành quả, siết nhẹ nếu còn mỡ thừa, không để tăng cân lại trong mùa lễ hội. Ăn về quanh mức duy trì (khoảng 2.100–2.300 kcal, đạm 120g), giữ 2 khung giờ tập và 9.000–10.000 bước.',
+          'Nếu cần "mini-cut" 2–3 tuần trước cuối năm: thâm hụt 300–400 kcal, giữ nguyên cường độ tập, không cắt đạm; sau đó quay lại duy trì.',
+          'Duy trì sức mạnh chuẩn: RKC Plank 75–90 giây, Tempo/Decline Push-Up 12–15 nhịp, Towel Row 15+ nhịp, Split Squat 12 nhịp mỗi chân, V-Sit 40–45 giây.',
+          'Kỳ vọng cuối năm 2027: tỉ lệ mỡ ~12–14%, 6 múi lộ rõ cả khi thả lỏng dưới ánh sáng thường, vai rộng – xô chữ V – ngực đầy, cân 60–63kg khỏe mạnh. Đây là mục tiêu thực tế khi duy trì đều 6–10 tháng; yếu tố di truyền (kỹ cơ bụng, vị trí mỡ) có thể làm kết quả khác nhau đôi chút.',
+        ],
+      },
+      {
+        heading: 'Checkpoint mỗi 2 tuần — cách biết mình đang đi đúng hướng',
+        bullets: [
+          'Đo vòng bụng sáng bụng đói (ngang rốn), cân nặng cùng thời điểm, chụp ảnh 3 góc (trước/mặt bên/sau) mỗi 2 tuần cùng ánh sáng.',
+          'Ghi lại số nhịp/thời gian của 4 bài "đo sức mạnh": Tempo Push-Up, Towel Row, Split Squat, RKC Plank và Side Plank.',
+          'Nếu 2 tuần liền không có gì thay đổi: kiểm tra lần lượt (1) đạm đủ 100–130g chưa, (2) bước chân 8.000+ chưa, (3) ngủ đủ chưa, (4) calo có vượt mức duy trì không. Chỉ cần đúng 1–2 trong 4 thứ này là sai là đủ giải thích.',
+          'Nếu đau nhói khớp, chóng mặt, mỏi lưng dưới kéo dài: giảm thời gian giữ, kiểm tra kỹ thuật, nghỉ 1–2 ngày; không tập quá đau. Có bệnh nền/đau kéo dài nên hỏi bác sĩ.',
+        ],
+      },
+      {
+        heading: 'Ngày bận rộn, mệt hoặc chỉ có 25 phút',
+        bullets: [
+          'Ưu tiên tuyệt đối: Ca Sáng (16–18 phút) + đi bộ nhanh 15–20 phút. Đây là "liều tối thiểu" giữ chuỗi ngày và giữ bụng phẳng.',
+          'Nếu chỉ tập tối được 15 phút: Tempo Push-Up 2 hiệp + Towel Row 2 hiệp + Split Squat 2 hiệp + Kegel 2 hiệp, bỏ bài phụ. Không cần tập bù dồn ngày hôm sau.',
+          'Chủ Nhật có quyền nghỉ hoàn toàn Ca Tối nếu mệt — không tính bỏ lỡ.',
+          'Quy tắc vàng: duy trì 80% trong 6–10 tháng quan trọng hơn 100% trong 3 tuần rồi bỏ. Hãy để lộ trình vừa sức đến mức bạn thấy "dễ duy trì" mỗi ngày.',
         ],
       },
     ],

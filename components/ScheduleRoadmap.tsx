@@ -25,6 +25,7 @@ import { WEEKLY_SCHEDULE } from '@/lib/workoutData';
 import {
   estimateExerciseSeconds,
   estimateSessionMinutes,
+  formatExerciseDose,
   getDateKey,
   getDayPlan,
   getPersonalizedExercise,
@@ -83,14 +84,15 @@ export function ScheduleRoadmap({
           Lộ Trình 7 Ngày &amp; Lịch 30 Ngày
         </h1>
         <p className="text-sm text-slate-400 leading-relaxed max-w-3xl">
-          Mỗi ngày gồm Ca Sáng (06:00–08:00, ~15–18 phút) tập bụng đói + cân
-          lệch mặt và Ca Tối (18:00–20:00, ~20–30 phút) gồng tĩnh phát triển
-          thân trên + core kiểm soát. Chủ Nhật là ngày phục hồi chủ động.
+          Mỗi ngày gồm Ca Sáng (06:00–08:00, ~16–18 phút) tập bụng đói + core
+          + cân lệch mặt và Ca Tối (18:00–20:00, ~30–33 phút) kết hợp gồng tĩnh
+          với bài động có tempo (chống đẩy chậm, kéo khăn trượt sàn, split squat)
+          + core kiểm soát. Chủ Nhật là ngày phục hồi chủ động.
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Không dụng cụ · Không bật nhảy · Không ồn
+            Không dụng cụ · Không bật nhảy · Không ồn (chỉ cần 1 khăn + sàn nhẵn)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CalendarCheck className="w-3.5 h-3.5 text-amber-400" />
@@ -329,17 +331,21 @@ export function ScheduleRoadmap({
                       </span>
                     </h3>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-mono text-slate-200 tabular-nums pt-0.5">
-                      <span className="text-emerald-400 font-bold">
-                        {ex.sets} hiệp × {ex.holdSeconds}s
-                        {ex.perSide ? ' / mỗi tay' : ''}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm font-mono text-slate-200 tabular-nums pt-0.5">
+                      <span
+                        className={
+                          ex.method === 'dynamic'
+                            ? 'text-amber-300 font-bold'
+                            : 'text-emerald-400 font-bold'
+                        }
+                      >
+                        {formatExerciseDose(ex)}
                       </span>
-                      <span className="text-slate-600" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="text-slate-400">
-                        Nghỉ {ex.restSeconds}s
-                      </span>
+                      {ex.method === 'dynamic' && (
+                        <span className="text-[11px] font-sans font-medium px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                          Bài động · đếm nhịp trong khung giờ
+                        </span>
+                      )}
                       <span className="text-slate-600" aria-hidden="true">
                         ·
                       </span>

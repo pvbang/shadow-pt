@@ -323,6 +323,32 @@ export function estimateExerciseSeconds(
   return estimateSessionDurationSeconds([exercise], overloadBonusSeconds);
 }
 
+/** Dose label: rep-based prescription for dynamic moves, sets × seconds otherwise. */
+export function formatExerciseDose(exercise: ExerciseItem): string {
+  if (exercise.prescription) {
+    return `${exercise.prescription} · Nghỉ ${exercise.restSeconds}s`;
+  }
+  return `${exercise.sets} hiệp × ${exercise.holdSeconds}s${
+    exercise.perSide ? ' / mỗi tay' : ''
+  } · Nghỉ ${exercise.restSeconds}s`;
+}
+
+export function calculateBmi(heightCm: number, weightKg: number): number {
+  if (heightCm <= 0 || weightKg <= 0) return 0;
+  const meters = heightCm / 100;
+  return Math.round((weightKg / (meters * meters)) * 10) / 10;
+}
+
+export function getProteinTargetGrams(weightKg: number): {
+  min: number;
+  max: number;
+} {
+  return {
+    min: Math.round(weightKg * 1.6),
+    max: Math.round(weightKg * 2.2),
+  };
+}
+
 export function calculateStreak(
   completedSessions: CompletedSessionLog[],
   todayDateKey: string
