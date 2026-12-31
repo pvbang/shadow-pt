@@ -8,6 +8,7 @@ import {
   CalendarDays,
   BarChart3,
   Dumbbell,
+  BookOpen,
 } from 'lucide-react';
 import type {
   BodyMetricEntry,
@@ -27,30 +28,42 @@ import {
   getDateKey,
   getTimeAwareContext,
   getTodayDayId,
+  upsertCompletedSession,
 } from '@/lib/scheduleLogic';
 import { TodayDashboard } from './TodayDashboard';
 import { WorkoutPlayer } from './WorkoutPlayer';
 import { ScheduleRoadmap } from './ScheduleRoadmap';
 import { ProgressSettings } from './ProgressSettings';
+import { KnowledgeHub } from './KnowledgeHub';
 import { VideoGuideModal } from './VideoGuideModal';
 
-const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof Flame }[] = [
+const NAV_ITEMS: {
+  id: NavTab;
+  label: string;
+  shortLabel: string;
+  icon: typeof Flame;
+}[] = [
   { id: 'today', label: 'Hôm nay', shortLabel: 'Hôm nay', icon: Flame },
-  { id: 'workout', label: 'Tập ngay', shortLabel: 'Tập ngay', icon: Timer },
+  { id: 'workout', label: 'Tập ngay', shortLabel: 'Tập', icon: Timer },
   { id: 'schedule', label: 'Lộ trình', shortLabel: 'Lộ trình', icon: CalendarDays },
+  { id: 'knowledge', label: 'Kiến thức', shortLabel: 'Cẩm nang', icon: BookOpen },
   { id: 'progress', label: 'Tiến độ & Cài đặt', shortLabel: 'Tiến độ', icon: BarChart3 },
 ];
 
 export function ShadowPtApp() {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
-  const [appState, setAppState] = useState<ShadowPtState>(getDefaultShadowPtState);
+  const [appState, setAppState] = useState<ShadowPtState>(() =>
+    getDefaultShadowPtState()
+  );
   const [hydrated, setHydrated] = useState(false);
 
   const [playerDayId, setPlayerDayId] = useState<DayId>(1);
   const [playerSessionType, setPlayerSessionType] = useState<SessionType>('morning');
+  const [playerTargetDate, setPlayerTargetDate] = useState<string | null>(null);
 
   const [videoModalExercise, setVideoModalExercise] =
     useState<ExerciseItem | null>(null);
+  const handleCloseVideo = useCallback(() => setVideoModalExercise(null), []);
 
   // Hydrate persistent state and client time defaults asynchronously after mount
   useEffect(() => {
@@ -58,9 +71,15 @@ export function ShadowPtApp() {
     queueMicrotask(() => {
       if (cancelled) return;
       const loaded = loadShadowPtState();
-      setAppState(loaded);
+      const todayKey = getDateKey(new Date());
+      setAppState(
+        loaded.programStartDate
+          ? loaded
+          : { ...loaded, programStartDate: todayKey }
+      );
       setPlayerDayId(getTodayDayId());
       setPlayerSessionType(getTimeAwareContext().highlightedSession);
+      setPlayerTargetDate(null);
       setHydrated(true);
     });
     return () => {
@@ -68,16 +87,35 @@ export function ShadowPtApp() {
     };
   }, []);
 
-  // Persist every update to localStorage once hydrated
+  // Persist every update to localStorage (+ backup copy) once hydrated
   useEffect(() => {
     if (!hydrated) return;
     saveShadowPtState(appState);
   }, [appState, hydrated]);
 
+  // Register offline service worker (production builds only)
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production') return;
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+    const register = () => {
+      navigator.serviceWorker
+        .register(`${basePath}/sw.js`, { scope: `${basePath}/` })
+        .catch(() => undefined);
+    };
+    if (document.readyState === 'complete') {
+      register();
+    } else {
+      window.addEventListener('load', register);
+      return () => window.removeEventListener('load', register);
+    }
+  }, []);
+
   const handleStartSession = useCallback(
-    (dayId: DayId, sessionType: SessionType) => {
+    (dayId: DayId, sessionType: SessionType, forDateKey?: string) => {
       setPlayerDayId(dayId);
       setPlayerSessionType(sessionType);
+      setPlayerTargetDate(forDateKey ?? null);
       setActiveTab('workout');
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -90,6 +128,7 @@ export function ShadowPtApp() {
     (dayId: DayId, sessionType: SessionType) => {
       setPlayerDayId(dayId);
       setPlayerSessionType(sessionType);
+      setPlayerTargetDate(null);
     },
     []
   );
@@ -176,26 +215,65 @@ export function ShadowPtApp() {
     setAppState((prev) => ({ ...prev, voiceEnabled: !prev.voiceEnabled }));
   }, []);
 
+  const handleImportState = useCallback((imported: ShadowPtState) => {
+    setAppState(imported);
+  }, []);
+
   const handleSessionCompleted = useCallback(
-    (dayId: DayId, sessionType: SessionType, totalSeconds: number) => {
-      const dateKey = getDateKey(new Date());
-      setAppState((prev) => ({
-        ...prev,
-        completedSessions: [
-          ...prev.completedSessions,
-          {
+    (
+      dayId: DayId,
+      sessionType: SessionType,
+      totalSeconds: number,
+      forDateKey?: string
+    ) => {
+      const todayKey = getDateKey(new Date());
+      // Past target => makeup credited to the missed date. Future target => advance
+      // session credited to that future date (isMakeup stays false, explicitly).
+      const isPastTarget = Boolean(forDateKey && forDateKey < todayKey);
+      const isTargeted = Boolean(forDateKey && forDateKey !== todayKey);
+      const effectiveDate = forDateKey ?? todayKey;
+      setAppState((prev) => {
+        const existing = prev.completedSessions.find(
+          (s) =>
+            (s.forDate ?? s.date) === effectiveDate &&
+            s.sessionType === sessionType
+        );
+        return {
+          ...prev,
+          completedSessions: upsertCompletedSession(prev.completedSessions, {
             id: `sess-${Date.now()}`,
-            date: dateKey,
+            date: todayKey,
+            ...(isTargeted
+              ? {
+                  forDate: forDateKey as string,
+                  // Replaying an already credited day keeps its original nature.
+                  isMakeup: existing ? existing.isMakeup === true : isPastTarget,
+                }
+              : {}),
             dayId,
             sessionType,
             completedAt: new Date().toISOString(),
             totalSeconds,
             overloadBonus: prev.overloadBonusSeconds,
-          },
-        ],
-      }));
+          }),
+        };
+      });
     },
     []
+  );
+
+  const navTo = useCallback(
+    (tab: NavTab) => {
+      if (activeTab === 'workout' && tab !== 'workout') {
+        // Leaving the player resets any finished/abandoned makeup context.
+        setPlayerTargetDate(null);
+      }
+      setActiveTab(tab);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [activeTab]
   );
 
   return (
@@ -226,7 +304,7 @@ export function ShadowPtApp() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => navTo(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
@@ -248,8 +326,8 @@ export function ShadowPtApp() {
         </div>
       </aside>
 
-      {/* Mobile Non-Sticky Compact Brand Header (keeps fixed surface under 15% cap) */}
-      <header className="lg:hidden px-4 py-3.5 border-b border-[#1F2937] bg-[#0B101D] flex items-center justify-between gap-4">
+      {/* Mobile Non-Sticky Compact Brand Header */}
+      <header className="lg:hidden px-4 py-3 border-b border-[#1F2937] bg-[#0B101D] flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
             <Dumbbell className="w-4 h-4" />
@@ -264,8 +342,8 @@ export function ShadowPtApp() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 lg:pl-64 pb-24 lg:pb-12">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+      <main className="flex-1 lg:pl-64 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -280,22 +358,27 @@ export function ShadowPtApp() {
                   onStartSession={handleStartSession}
                   onToggleHabit={handleToggleHabit}
                   onOpenVideo={setVideoModalExercise}
-                  onGoToSchedule={() => setActiveTab('schedule')}
+                  onGoToSchedule={() => navTo('schedule')}
+                  onGoToKnowledge={() => navTo('knowledge')}
                 />
               )}
 
               {activeTab === 'workout' && (
                 <WorkoutPlayer
-                  key={`${playerDayId}-${playerSessionType}-${appState.facialTightSide}-${appState.overloadBonusSeconds}`}
+                  key={`${playerDayId}-${playerSessionType}-${playerTargetDate ?? 'today'}-${appState.facialTightSide}-${appState.overloadBonusSeconds}`}
                   selectedDayId={playerDayId}
                   selectedSessionType={playerSessionType}
+                  targetDateKey={playerTargetDate}
                   appState={appState}
                   onSelectSession={handleSelectPlayerSession}
                   onToggleSound={handleToggleSound}
                   onToggleVoice={handleToggleVoice}
                   onOpenVideo={setVideoModalExercise}
                   onSessionCompleted={handleSessionCompleted}
-                  onBackToToday={() => setActiveTab('today')}
+                  onBackToToday={() => {
+                    setPlayerTargetDate(null);
+                    navTo('today');
+                  }}
                 />
               )}
 
@@ -307,6 +390,8 @@ export function ShadowPtApp() {
                 />
               )}
 
+              {activeTab === 'knowledge' && <KnowledgeHub />}
+
               {activeTab === 'progress' && (
                 <ProgressSettings
                   appState={appState}
@@ -315,6 +400,9 @@ export function ShadowPtApp() {
                   onAddBodyMetric={handleAddBodyMetric}
                   onDeleteBodyMetric={handleDeleteBodyMetric}
                   onUpdateRkcRecord={handleUpdateRkcRecord}
+                  onImportState={handleImportState}
+                  onToggleSound={handleToggleSound}
+                  onToggleVoice={handleToggleVoice}
                 />
               )}
             </motion.div>
@@ -322,10 +410,11 @@ export function ShadowPtApp() {
         </div>
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar (64px = 7.6% of 844px mobile viewport) */}
+      {/* Mobile Fixed Bottom Navigation Bar (5 tabs, safe-area aware) */}
       <nav
         aria-label="Điều hướng di động"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[#0B101D]/95 backdrop-blur-md border-t border-[#1F2937] grid grid-cols-4 items-center"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B101D]/95 backdrop-blur-md border-t border-[#1F2937] grid grid-cols-5 items-stretch"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -334,19 +423,16 @@ export function ShadowPtApp() {
             <button
               key={item.id}
               type="button"
-              onClick={() => {
-                setActiveTab(item.id);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onClick={() => navTo(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+              className={`h-16 min-h-[56px] min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer ${
                 isActive
                   ? 'text-emerald-400'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
+              <Icon className="w-5 h-5 shrink-0" />
+              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap leading-tight">
                 {item.shortLabel}
               </span>
             </button>
@@ -365,7 +451,7 @@ export function ShadowPtApp() {
         }
         onSaveCustomUrl={handleSaveCustomYoutubeUrl}
         onRemoveCustomUrl={handleRemoveCustomYoutubeUrl}
-        onClose={() => setVideoModalExercise(null)}
+        onClose={handleCloseVideo}
       />
     </div>
   );

@@ -43,7 +43,7 @@ test('extractYoutubeVideoId parses watch, short, youtu.be, embed and rejects inv
   assert.equal(extractYoutubeVideoId('not-a-valid-link'), null);
   assert.equal(
     buildYoutubeEmbedUrl('dQw4w9WgXcQ'),
-    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1'
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1'
   );
   assert.match(buildYoutubeSearchUrl('RKC plank form'), /search_query=RKC%20plank%20form/);
 });

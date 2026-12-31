@@ -304,6 +304,55 @@ export function ExercisePoseSvg({ poseKey, className = 'w-full h-36' }: Exercise
           </>
         );
 
+      case 'kegel-hold':
+        return (
+          <>
+            {floor}
+            {/* Lying supine, knees bent, isolating the pelvic floor */}
+            <circle cx="48" cy="92" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M56 97 L126 98" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            <path d="M126 98 L160 72 L182 104" stroke="#CBD5E1" strokeWidth="3.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Pelvic floor tension zone */}
+            <ellipse cx="126" cy="95" rx="13" ry="6" fill="#10B981" fillOpacity="0.28" stroke="#10B981" strokeWidth="2.2" />
+            <path d="M126 88 L126 66 M121 72 L126 66 L131 72" stroke="#F59E0B" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="140" y="58" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">CO &amp; KÉO LÊN RỐN</text>
+            <text x="140" y="72" fill="#10B981" fontSize="8" fontFamily="monospace">GIỮ 10s · THẢ 10s</text>
+          </>
+        );
+
+      case 'reverse-kegel':
+        return (
+          <>
+            {floor}
+            {/* Supine 4-6 breathing, belly rising and pelvic floor releasing */}
+            <circle cx="48" cy="92" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M56 97 L182 98" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" />
+            {/* Belly dome */}
+            <path d="M92 95 Q104 80 118 95" stroke="#10B981" strokeWidth="3" fill="none" strokeLinecap="round" />
+            <path d="M104 88 L104 73 M100 78 L104 73 L108 78" stroke="#F59E0B" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Pelvic release arrow downward */}
+            <path d="M128 96 L128 103 M124 100 L128 104 L132 100" stroke="#10B981" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="136" y="54" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">HÍT 4s · THỞ 6s</text>
+            <text x="136" y="68" fill="#10B981" fontSize="8" fontFamily="monospace">THẢ CƠ SÀN CHẬU</text>
+          </>
+        );
+
+      case 'glute-bridge':
+        return (
+          <>
+            {floor}
+            {/* Glute bridge hold: shoulders down, hips lifted, knees bent */}
+            <circle cx="42" cy="94" r="8" stroke="#CBD5E1" strokeWidth="3" fill="none" />
+            <path d="M50 100 L62 102 L124 70" stroke="#CBD5E1" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M124 70 L166 74 L184 104" stroke="#CBD5E1" strokeWidth="3.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Glute tension highlight */}
+            <ellipse cx="118" cy="78" rx="15" ry="8" fill="#10B981" fillOpacity="0.28" stroke="#10B981" strokeWidth="2.2" />
+            <path d="M118 68 L118 50 M113 56 L118 50 L123 56" stroke="#F59E0B" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="134" y="46" fill="#F59E0B" fontSize="8.5" fontFamily="monospace">SIẾT MÔNG · ĐẨY HÔNG</text>
+            <text x="128" y="60" fill="#10B981" fontSize="8" fontFamily="monospace">VAI–HÔNG–GỐI THẲNG</text>
+          </>
+        );
+
       case 'full-stretch':
       default:
         return (

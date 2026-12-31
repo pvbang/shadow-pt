@@ -1,8 +1,18 @@
 export type DayId = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 1 = Thứ 2 ... 7 = Chủ Nhật
 export type SessionType = 'morning' | 'evening';
 export type FacialTightSide = 'left' | 'right' | 'unknown';
-export type ExerciseMethod = 'yielding' | 'overcoming' | 'facial' | 'mobility';
-export type NavTab = 'today' | 'workout' | 'schedule' | 'progress';
+export type ExerciseMethod =
+  | 'yielding'
+  | 'overcoming'
+  | 'facial'
+  | 'mobility'
+  | 'pelvic';
+export type NavTab =
+  | 'today'
+  | 'workout'
+  | 'schedule'
+  | 'knowledge'
+  | 'progress';
 
 export type PoseKey =
   | 'stomach-vacuum'
@@ -26,7 +36,10 @@ export type PoseKey =
   | 'reverse-plank'
   | 'leg-flutter'
   | 'tmj-relax'
-  | 'full-stretch';
+  | 'full-stretch'
+  | 'kegel-hold'
+  | 'reverse-kegel'
+  | 'glute-bridge';
 
 export interface ExerciseItem {
   id: string;
@@ -49,7 +62,14 @@ export interface ExerciseItem {
   poseKey: PoseKey;
   youtubeQueryEn: string;
   youtubeQueryVi: string;
+  /** Verified, embeddable YouTube video picked for this exercise. */
   defaultVideoId?: string;
+  /** Human-readable label of the preset video (author + title). */
+  videoTitle?: string;
+  /** Why this exercise earns its place in the plan. */
+  benefit?: string;
+  /** How to breathe while holding. */
+  breathingCue?: string;
 }
 
 export interface SessionPlan {
@@ -59,7 +79,13 @@ export interface SessionPlan {
   durationLabel: string;
   focusTag: string;
   summary: string;
+  /** Short movement prep done before the timed exercises. */
+  warmup: string[];
+  /** Short down-regulation routine after the session. */
+  cooldown: string[];
   exercises: ExerciseItem[];
+  /** Recovery session the user may skip without needing a makeup. */
+  optionalRest?: boolean;
 }
 
 export interface DayPlan {
@@ -71,11 +97,18 @@ export interface DayPlan {
   evening: SessionPlan;
 }
 
+export type HabitCategory =
+  | 'Bụng phẳng'
+  | 'Lệch mặt'
+  | 'Dinh dưỡng'
+  | 'Vận động'
+  | 'Phục hồi';
+
 export interface HabitDefinition {
   id: string;
   title: string;
   detail: string;
-  category: 'Bụng phẳng' | 'Lệch mặt' | 'Dinh dưỡng';
+  category: HabitCategory;
 }
 
 export interface BodyMetricEntry {
@@ -88,7 +121,11 @@ export interface BodyMetricEntry {
 
 export interface CompletedSessionLog {
   id: string;
-  date: string; // YYYY-MM-DD
+  /** Date the session was actually completed (YYYY-MM-DD). */
+  date: string;
+  /** Planned date this session belongs to; equals `date` unless it is a makeup. */
+  forDate?: string;
+  isMakeup?: boolean;
   dayId: DayId;
   sessionType: SessionType;
   completedAt: string; // ISO string
@@ -101,9 +138,45 @@ export interface ShadowPtState {
   completedSessions: CompletedSessionLog[];
   customYoutubeUrls: Record<string, string>; // exercise.id -> raw URL or videoId
   facialTightSide: FacialTightSide;
-  overloadBonusSeconds: number; // 0, 5, 10, 15, 20
+  overloadBonusSeconds: number; // 0, 5, 10, 15, 20, 25, 30
   bodyMetrics: BodyMetricEntry[];
   voiceEnabled: boolean;
   soundEnabled: boolean;
   rkcMaxHoldBestSeconds: number;
+  /** First day of the 30-day checklist (YYYY-MM-DD); set on first run. */
+  programStartDate: string;
+}
+
+export type KnowledgeCategory =
+  | 'Nguyên lý tập'
+  | 'Dinh dưỡng'
+  | 'Vận động hằng ngày'
+  | 'Lệch mặt'
+  | 'Core kiểm soát'
+  | 'Quy tắc lịch & tập bù'
+  | 'Phục hồi & An toàn';
+
+export interface KnowledgeSection {
+  heading: string;
+  body?: string;
+  bullets?: string[];
+}
+
+export interface KnowledgeArticle {
+  id: string;
+  category: KnowledgeCategory;
+  title: string;
+  summary: string;
+  readMinutes: number;
+  quickRules: string[];
+  sections: KnowledgeSection[];
+}
+
+export interface MealPlanDay {
+  day: string;
+  breakfast: string;
+  lunch: string;
+  dinner: string;
+  snack: string;
+  note: string;
 }

@@ -9,6 +9,11 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
+  Clock,
+  Wind,
+  Target,
+  ShieldCheck,
+  CalendarCheck,
 } from 'lucide-react';
 import type {
   DayId,
@@ -18,7 +23,9 @@ import type {
 } from '@/lib/types';
 import { WEEKLY_SCHEDULE } from '@/lib/workoutData';
 import {
-  estimateSessionDurationSeconds,
+  estimateExerciseSeconds,
+  estimateSessionMinutes,
+  getDateKey,
   getDayPlan,
   getPersonalizedExercise,
   getTodayDayId,
@@ -26,10 +33,15 @@ import {
 import { extractYoutubeVideoId } from '@/lib/youtube';
 import { useClientNowMs } from '@/lib/useClientNow';
 import { ExercisePoseSvg } from './ExercisePoseSvg';
+import { ProgramCalendar } from './ProgramCalendar';
 
 interface ScheduleRoadmapProps {
   appState: ShadowPtState;
-  onStartSession: (dayId: DayId, sessionType: SessionType) => void;
+  onStartSession: (
+    dayId: DayId,
+    sessionType: SessionType,
+    forDateKey?: string
+  ) => void;
   onOpenVideo: (exercise: ExerciseItem) => void;
 }
 
@@ -39,7 +51,9 @@ export function ScheduleRoadmap({
   onOpenVideo,
 }: ScheduleRoadmapProps) {
   const nowMs = useClientNowMs();
-  const todayId: DayId = nowMs !== null ? getTodayDayId(new Date(nowMs)) : 1;
+  const today = nowMs !== null ? new Date(nowMs) : new Date();
+  const todayId: DayId = getTodayDayId(today);
+  const todayKey = getDateKey(today);
   const [selectedDayOverride, setSelectedDayOverride] = useState<DayId | null>(null);
   const activeDayId = selectedDayOverride ?? todayId;
   const setActiveDayId = (day: DayId) => setSelectedDayOverride(day);
@@ -52,14 +66,9 @@ export function ScheduleRoadmap({
   const session =
     activeSessionType === 'morning' ? dayPlan.morning : dayPlan.evening;
 
-  const estMinutes = Math.max(
-    1,
-    Math.round(
-      estimateSessionDurationSeconds(
-        session.exercises,
-        appState.overloadBonusSeconds
-      ) / 60
-    )
+  const estMinutes = estimateSessionMinutes(
+    session,
+    appState.overloadBonusSeconds
   );
 
   const toggleSteps = (key: string) => {
@@ -67,15 +76,27 @@ export function ScheduleRoadmap({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 sm:space-y-8">
       {/* Header */}
       <header className="space-y-1.5 border-b border-[#1F2937] pb-5">
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-50">
-          Lộ Trình 7 Ngày Không Dụng Cụ
+          Lộ Trình 7 Ngày &amp; Lịch 30 Ngày
         </h1>
-        <p className="text-sm text-slate-400">
-          Mỗi ngày gồm Ca Sáng (06:00–08:00) tập bụng đói + cân lệch mặt và Ca Tối (18:00–20:00) gồng tĩnh phát triển thân trên.
+        <p className="text-sm text-slate-400 leading-relaxed max-w-3xl">
+          Mỗi ngày gồm Ca Sáng (06:00–08:00, ~15–18 phút) tập bụng đói + cân
+          lệch mặt và Ca Tối (18:00–20:00, ~20–30 phút) gồng tĩnh phát triển
+          thân trên + core kiểm soát. Chủ Nhật là ngày phục hồi chủ động.
         </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            Không dụng cụ · Không bật nhảy · Không ồn
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarCheck className="w-3.5 h-3.5 text-amber-400" />
+            Lỡ buổi: bù trong 48 giờ, không dồn 2 buổi nặng
+          </span>
+        </div>
       </header>
 
       {/* 7-Day Selector Bar */}
@@ -94,7 +115,7 @@ export function ScheduleRoadmap({
               role="tab"
               aria-selected={isSelected}
               onClick={() => setActiveDayId(day.dayId)}
-              className={`min-h-[54px] px-1.5 py-2 rounded-xl border text-center flex flex-col items-center justify-center transition-colors cursor-pointer ${
+              className={`min-h-[54px] px-1 py-2 rounded-xl border text-center flex flex-col items-center justify-center transition-colors cursor-pointer ${
                 isSelected
                   ? 'bg-emerald-500 border-emerald-500 text-[#090D16] font-bold'
                   : 'bg-[#111827] border-[#1F2937] text-slate-300 hover:border-slate-600'
@@ -112,7 +133,7 @@ export function ScheduleRoadmap({
                     : 'text-slate-500'
                 }`}
               >
-                {isToday ? 'Hôm nay' : day.dayName.replace('Thứ ', 'Ngày ')}
+                {isToday ? 'Hôm nay' : day.dayId === 7 ? 'Phục hồi' : day.dayName.replace('Thứ ', 'Ngày ')}
               </span>
             </button>
           );
@@ -127,16 +148,20 @@ export function ScheduleRoadmap({
               {dayPlan.dayName}
             </span>
             <span aria-hidden="true">·</span>
-            <span>{session.timeWindow}</span>
+            <span className="tabular-nums">{session.timeWindow}</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">~{estMinutes} phút</span>
+            <span className="tabular-nums inline-flex items-center gap-1">
+              <Clock className="w-3 h-3" />~{estMinutes} phút
+            </span>
             <span aria-hidden="true">·</span>
             <span>{session.focusTag}</span>
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-50">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-50 text-balance">
             {session.title}
           </h2>
-          <p className="text-sm text-slate-300 max-w-2xl">{session.summary}</p>
+          <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+            {session.summary}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -182,6 +207,54 @@ export function ScheduleRoadmap({
         </div>
       </div>
 
+      {session.optionalRest && (
+        <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 p-4 flex items-start gap-3">
+          <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+          <p className="text-xs text-sky-100/90 leading-relaxed">
+            <strong className="text-sky-200">Buổi phục hồi chủ động:</strong> nếu
+            cơ thể mệt, bạn có thể nghỉ hoàn toàn buổi này mà không cần tập bù.
+            Nếu khỏe, thử thách kỷ lục RKC Plank và giãn cơ sẽ giúp tuần sau tiến
+            bộ nhanh hơn.
+          </p>
+        </div>
+      )}
+
+      {/* Time budget: Warm-up & Cool-down */}
+      <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        <div className="space-y-2">
+          <p className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+            <Wind className="w-3.5 h-3.5" />
+            <span>Khởi động ({activeSessionType === 'morning' ? '~90 giây' : '~2 phút'}) — làm trước khi bấm tập</span>
+          </p>
+          <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
+            {session.warmup.map((item, idx) => (
+              <li key={idx} className="flex gap-2">
+                <span className="text-slate-500 shrink-0" aria-hidden="true">
+                  •
+                </span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+            <Wind className="w-3.5 h-3.5" />
+            <span>Hạ nhiệt ({activeSessionType === 'morning' ? '~60 giây' : '~2 phút'}) — sau buổi tập</span>
+          </p>
+          <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
+            {session.cooldown.map((item, idx) => (
+              <li key={idx} className="flex gap-2">
+                <span className="text-slate-500 shrink-0" aria-hidden="true">
+                  •
+                </span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
       {/* Exercise Breakdown List */}
       <div className="space-y-4">
         {session.exercises.map((rawEx, idx) => {
@@ -192,14 +265,24 @@ export function ScheduleRoadmap({
           );
           const cardKey = `${activeDayId}-${activeSessionType}-${ex.id}-${idx}`;
           const isExpanded = expandedSteps[cardKey] ?? idx === 0;
-          const hasPinnedVideo = Boolean(
-            extractYoutubeVideoId(appState.customYoutubeUrls[ex.id] ?? '')
+          const customVideoId = extractYoutubeVideoId(
+            appState.customYoutubeUrls[ex.id] ?? ''
           );
+          const presetVideoId = ex.defaultVideoId
+            ? extractYoutubeVideoId(ex.defaultVideoId)
+            : null;
+          const hasVideo = Boolean(customVideoId || presetVideoId);
+          // Use the raw plan item: `ex` already includes the overload bonus.
+          const exSeconds = estimateExerciseSeconds(
+            rawEx,
+            appState.overloadBonusSeconds
+          );
+          const exMinutes = Math.max(1, Math.round(exSeconds / 60));
 
           return (
             <article
               key={cardKey}
-              className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 sm:p-6"
+              className="rounded-2xl bg-[#111827] border border-[#1F2937] p-4 sm:p-6"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
                 {/* Minimalist SVG Pose Illustration */}
@@ -212,11 +295,18 @@ export function ScheduleRoadmap({
                   >
                     <Video className="w-4 h-4 text-emerald-400" />
                     <span>
-                      {hasPinnedVideo
+                      {customVideoId
                         ? 'Phát Video Đã Ghim'
-                        : 'Xem Video Chuẩn Động Tác'}
+                        : hasVideo
+                        ? 'Xem Video Chuẩn Động Tác'
+                        : 'Tìm Video Hướng Dẫn'}
                     </span>
                   </button>
+                  {hasVideo && ex.videoTitle && !customVideoId && (
+                    <p className="text-[11px] text-slate-500 leading-relaxed text-center">
+                      Có sẵn: {ex.videoTitle}
+                    </p>
+                  )}
                 </div>
 
                 {/* Details */}
@@ -224,7 +314,7 @@ export function ScheduleRoadmap({
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
                       <span className="font-mono font-bold text-emerald-400">
-                        0{idx + 1}
+                        {String(idx + 1).padStart(2, '0')}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="text-slate-300">{ex.priorityLabel}</span>
@@ -232,7 +322,7 @@ export function ScheduleRoadmap({
                       <span>{ex.muscleGroup}</span>
                     </div>
 
-                    <h3 className="font-display text-2xl font-bold text-slate-50 leading-tight">
+                    <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-50 leading-tight">
                       {ex.nameVi}{' '}
                       <span className="font-sans text-sm font-normal text-slate-400">
                         ({ex.nameEn})
@@ -250,6 +340,10 @@ export function ScheduleRoadmap({
                       <span className="text-slate-400">
                         Nghỉ {ex.restSeconds}s
                       </span>
+                      <span className="text-slate-600" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="text-slate-400">~{exMinutes} phút</span>
                       {appState.overloadBonusSeconds > 0 &&
                         (ex.method === 'yielding' || ex.method === 'overcoming') && (
                           <>
@@ -264,6 +358,18 @@ export function ScheduleRoadmap({
                     </div>
                   </div>
 
+                  {ex.benefit && (
+                    <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5 space-y-1">
+                      <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                        <Target className="w-3.5 h-3.5" />
+                        <span>Vì sao bài này hiệu quả</span>
+                      </p>
+                      <p className="text-sm text-slate-200 leading-relaxed">
+                        {ex.benefit}
+                      </p>
+                    </div>
+                  )}
+
                   {/* Hack Cue */}
                   <div className="pt-3 border-t border-[#1F2937] space-y-1">
                     <p className="text-xs font-bold text-amber-400">
@@ -273,6 +379,18 @@ export function ScheduleRoadmap({
                       {ex.hackCue}
                     </p>
                   </div>
+
+                  {ex.breathingCue && (
+                    <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5 space-y-1">
+                      <p className="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+                        <Wind className="w-3.5 h-3.5" />
+                        <span>Nhịp thở</span>
+                      </p>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        {ex.breathingCue}
+                      </p>
+                    </div>
+                  )}
 
                   {/* Mistakes */}
                   <div className="space-y-1.5">
@@ -317,6 +435,13 @@ export function ScheduleRoadmap({
           );
         })}
       </div>
+
+      {/* 30-day checklist from first-run date */}
+      <ProgramCalendar
+        appState={appState}
+        todayKey={todayKey}
+        onStartSession={onStartSession}
+      />
     </div>
   );
 }

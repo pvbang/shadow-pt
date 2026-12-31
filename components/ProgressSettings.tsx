@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Flame,
   Sun,
@@ -13,6 +13,13 @@ import {
   CheckCircle2,
   HelpCircle,
   Trophy,
+  Download,
+  Upload,
+  Database,
+  Volume2,
+  VolumeX,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import type { BodyMetricEntry, FacialTightSide, ShadowPtState } from '@/lib/types';
 import {
@@ -20,6 +27,10 @@ import {
   getDateKey,
   getFacialDynamicDirective,
 } from '@/lib/scheduleLogic';
+import {
+  exportShadowPtStateJson,
+  importShadowPtStateJson,
+} from '@/lib/storage';
 import { useClientNowMs } from '@/lib/useClientNow';
 import { ProgressChartSvg } from './ProgressChartSvg';
 
@@ -30,6 +41,9 @@ interface ProgressSettingsProps {
   onAddBodyMetric: (entry: Omit<BodyMetricEntry, 'id'>) => void;
   onDeleteBodyMetric: (id: string) => void;
   onUpdateRkcRecord: (seconds: number) => void;
+  onImportState: (state: ShadowPtState) => void;
+  onToggleSound: () => void;
+  onToggleVoice: () => void;
 }
 
 const OVERLOAD_PRESETS = [
@@ -46,7 +60,13 @@ export function ProgressSettings({
   onAddBodyMetric,
   onDeleteBodyMetric,
   onUpdateRkcRecord,
+  onImportState,
+  onToggleSound,
+  onToggleVoice,
 }: ProgressSettingsProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [backupMessage, setBackupMessage] = useState('');
+  const [backupError, setBackupError] = useState('');
   const nowMs = useClientNowMs();
   const todayKey = nowMs !== null ? getDateKey(new Date(nowMs)) : '2026-12-31';
 
@@ -60,9 +80,11 @@ export function ProgressSettings({
   const [formError, setFormError] = useState<string>('');
   const [formSuccess, setFormSuccess] = useState<string>('');
 
-  const [rkcInput, setRkcInput] = useState<string>(
-    String(appState.rkcMaxHoldBestSeconds)
-  );
+  const [rkcOverride, setRkcOverride] = useState<string | null>(null);
+  // Controlled by current state unless the user is mid-edit (also syncs after backup import).
+  const rkcInput =
+    rkcOverride ?? String(appState.rkcMaxHoldBestSeconds);
+  const setRkcInput = (value: string) => setRkcOverride(value);
   const [rkcSaved, setRkcSaved] = useState(false);
 
   const streak = calculateStreak(appState.completedSessions, todayKey);
@@ -124,8 +146,57 @@ export function ProgressSettings({
     const val = Math.floor(Number(rkcInput));
     if (!Number.isFinite(val) || val < 5 || val > 600) return;
     onUpdateRkcRecord(val);
+    setRkcOverride(null);
     setRkcSaved(true);
     window.setTimeout(() => setRkcSaved(false), 2500);
+  };
+
+  const completedMakeupCount = appState.completedSessions.filter(
+    (s) => s.isMakeup || (s.forDate && s.forDate !== s.date)
+  ).length;
+
+  const handleExportBackup = () => {
+    try {
+      const json = exportShadowPtStateJson(appState);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `shadow-pt-backup-${todayKey}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setBackupError('');
+      setBackupMessage('Đã tạo tệp sao lưu JSON trong thư mục Tải xuống.');
+    } catch {
+      setBackupMessage('');
+      setBackupError('Không thể tạo tệp sao lưu trên trình duyệt này.');
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = importShadowPtStateJson(text);
+      const confirmed = window.confirm(
+        'Nhập bản sao sẽ thay thế toàn bộ tiến độ hiện tại trên máy này. Bạn có chắc muốn tiếp tục?'
+      );
+      if (!confirmed) return;
+      onImportState(imported);
+      setBackupError('');
+      setBackupMessage(
+        `Đã khôi phục bản sao: ${imported.completedSessions.length} buổi tập, ${imported.bodyMetrics.length} số đo.`
+      );
+    } catch (err) {
+      setBackupMessage('');
+      setBackupError(
+        err instanceof Error ? err.message : 'Không đọc được tệp sao lưu.'
+      );
+    }
   };
 
   return (
@@ -566,6 +637,137 @@ export function ProgressSettings({
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      {/* Audio preferences + Data backup */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-5 rounded-2xl bg-[#111827] border border-[#1F2937] p-6 space-y-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-2xl font-bold text-slate-50">
+              Âm Thanh &amp; Giọng PT
+            </h2>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Tiếng bíp đếm ngược, chuông vào hiệp và giọng đọc &ldquo;Mẹo tà
+              đạo&rdquo; khi tập PT rảnh tay.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-pressed={appState.soundEnabled}
+              className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                appState.soundEnabled
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-[#090D16] border-[#1F2937] text-slate-400'
+              }`}
+            >
+              {appState.soundEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4" />
+              )}
+              <span>{appState.soundEnabled ? 'Âm báo: Đang bật' : 'Âm báo: Đang tắt'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onToggleVoice}
+              aria-pressed={appState.voiceEnabled}
+              className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                appState.voiceEnabled
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-[#090D16] border-[#1F2937] text-slate-400'
+              }`}
+            >
+              {appState.voiceEnabled ? (
+                <Mic className="w-4 h-4" />
+              ) : (
+                <MicOff className="w-4 h-4" />
+              )}
+              <span>{appState.voiceEnabled ? 'Giọng PT: Đang bật' : 'Giọng PT: Đang tắt'}</span>
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Giọng đọc ưu tiên tiếng Việt (vi-VN) nếu thiết bị có sẵn; nếu không,
+            trình duyệt sẽ đọc bằng giọng mặc định hoặc chỉ phát tiếng bíp.
+          </p>
+        </div>
+
+        <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1F2937] p-6 space-y-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-2xl font-bold text-slate-50 flex items-center gap-2">
+              <Database className="w-5 h-5 text-emerald-400" />
+              <span>Sao Lưu &amp; Khôi Phục Tiến Độ</span>
+            </h2>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Toàn bộ tiến độ được lưu tự động trong trình duyệt (localStorage +
+              bản sao lưu dự phòng) và app hoạt động offline sau lần mở đầu tiên.
+              Để không mất dữ liệu khi đổi máy hoặc xóa dữ liệu trình duyệt, hãy
+              xuất tệp JSON định kỳ (mỗi 1–2 tuần).
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>Xuất bản sao (JSON)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Upload className="w-4 h-4 text-amber-400" />
+              <span>Nhập bản sao đã lưu</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportFile}
+              className="sr-only"
+              aria-label="Chọn tệp sao lưu JSON"
+            />
+          </div>
+
+          {backupMessage && (
+            <p className="flex items-start gap-2 text-xs text-emerald-400" role="status">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{backupMessage}</span>
+            </p>
+          )}
+          {backupError && (
+            <p className="flex items-start gap-2 text-xs text-rose-400" role="alert">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{backupError}</span>
+            </p>
+          )}
+
+          <div className="pt-3 border-t border-[#1F2937] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-500">
+            <span>
+              Ngày bắt đầu lộ trình:{' '}
+              <strong className="text-slate-300 font-mono">
+                {appState.programStartDate || todayKey}
+              </strong>
+            </span>
+            <span>
+              Tổng buổi đã hoàn thành:{' '}
+              <strong className="text-slate-300 font-mono">
+                {appState.completedSessions.length}
+              </strong>
+            </span>
+            <span>
+              Trong đó tập bù:{' '}
+              <strong className="text-amber-300 font-mono">
+                {completedMakeupCount}
+              </strong>
+            </span>
+          </div>
         </div>
       </section>
     </div>

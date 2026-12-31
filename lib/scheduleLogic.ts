@@ -4,9 +4,34 @@ import type {
   DayPlan,
   ExerciseItem,
   FacialTightSide,
+  SessionPlan,
   SessionType,
 } from './types';
-import { WEEKLY_SCHEDULE } from './workoutData';
+import { WARMUP_COOLDOWN_SECONDS, WEEKLY_SCHEDULE } from './workoutData';
+
+/** A makeup or advance session is credited to its planned date (`forDate`), not completion date. */
+export function getEffectiveSessionDateKey(log: Pick<CompletedSessionLog, 'date' | 'forDate'>): string {
+  return log.forDate ?? log.date;
+}
+
+/**
+ * Inserts a completed session, replacing any earlier log for the same
+ * effective date + session type so replaying/making up never double-counts.
+ */
+export function upsertCompletedSession(
+  logs: CompletedSessionLog[],
+  incoming: CompletedSessionLog
+): CompletedSessionLog[] {
+  const effectiveDate = getEffectiveSessionDateKey(incoming);
+  const remaining = logs.filter(
+    (log) =>
+      !(
+        getEffectiveSessionDateKey(log) === effectiveDate &&
+        log.sessionType === incoming.sessionType
+      )
+  );
+  return [...remaining, incoming];
+}
 
 export interface TimeAwareContext {
   highlightedSession: SessionType;
@@ -270,10 +295,32 @@ export function estimateSessionDurationSeconds(
   for (const ex of exercises) {
     const hold = getEffectiveHoldSeconds(ex, overloadBonusSeconds);
     const segmentsPerSet = ex.perSide ? 2 : 1;
-    // 5s prep per exercise + sets * (hold * sides + rest)
-    total += 5 + ex.sets * (hold * segmentsPerSet + ex.restSeconds);
+    // 5s prepare per exercise + each set holds `segmentsPerSet` times + 5s side-switch + rest.
+    const sideSwitchSeconds = ex.perSide ? 5 : 0;
+    total += 5 + ex.sets * (hold * segmentsPerSet + sideSwitchSeconds + ex.restSeconds);
   }
   return total;
+}
+
+/** Exercise time + warm-up + cool-down, rounded to whole minutes (min 1). */
+export function estimateSessionMinutes(
+  session: SessionPlan,
+  overloadBonusSeconds: number
+): number {
+  const exerciseSeconds = estimateSessionDurationSeconds(
+    session.exercises,
+    overloadBonusSeconds
+  );
+  const bufferSeconds = WARMUP_COOLDOWN_SECONDS[session.type] ?? 0;
+  return Math.max(1, Math.round((exerciseSeconds + bufferSeconds) / 60));
+}
+
+/** Estimated time for one exercise card (used to show "tập trong bao lâu"). */
+export function estimateExerciseSeconds(
+  exercise: ExerciseItem,
+  overloadBonusSeconds: number
+): number {
+  return estimateSessionDurationSeconds([exercise], overloadBonusSeconds);
 }
 
 export function calculateStreak(
@@ -282,7 +329,7 @@ export function calculateStreak(
 ): number {
   if (completedSessions.length === 0) return 0;
 
-  const uniqueDates = new Set(completedSessions.map((s) => s.date));
+  const uniqueDates = new Set(completedSessions.map((s) => getEffectiveSessionDateKey(s)));
 
   const parseKey = (key: string): Date => {
     const [y, m, d] = key.split('-').map(Number);

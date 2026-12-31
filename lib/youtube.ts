@@ -54,7 +54,13 @@ export function extractYoutubeVideoId(input: string): string | null {
 
 export function buildYoutubeEmbedUrl(videoId: string): string | null {
   if (!YOUTUBE_ID_REGEX.test(videoId)) return null;
-  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`;
+  // playsinline=1 keeps playback inside the page on iOS instead of forcing fullscreen.
+  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1`;
+}
+
+export function buildYoutubeWatchUrl(videoId: string): string | null {
+  if (!YOUTUBE_ID_REGEX.test(videoId)) return null;
+  return `https://www.youtube.com/watch?v=${videoId}`;
 }
 
 export function buildYoutubeSearchUrl(query: string): string {

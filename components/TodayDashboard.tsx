@@ -11,6 +11,13 @@ import {
   TrendingUp,
   ChevronRight,
   Video,
+  BookOpen,
+  Salad,
+  Footprints,
+  BedDouble,
+  AlertTriangle,
+  RotateCcw,
+  Lightbulb,
 } from 'lucide-react';
 import type {
   DayId,
@@ -22,23 +29,27 @@ import type {
 import { DAILY_HABITS } from '@/lib/workoutData';
 import {
   calculateStreak,
-  estimateSessionDurationSeconds,
+  estimateSessionMinutes,
   formatCountdownHms,
   getDateKey,
   getDayPlan,
+  getEffectiveSessionDateKey,
   getFacialDynamicDirective,
   getPersonalizedExercise,
   getTimeAwareContext,
   getTodayDayId,
 } from '@/lib/scheduleLogic';
+import { getTodayMakeupBanner } from '@/lib/progressCalendar';
+import { DAILY_TIPS } from '@/lib/knowledgeData';
 import { useClientNowMs } from '@/lib/useClientNow';
 
 interface TodayDashboardProps {
   appState: ShadowPtState;
-  onStartSession: (dayId: DayId, sessionType: SessionType) => void;
+  onStartSession: (dayId: DayId, sessionType: SessionType, forDateKey?: string) => void;
   onToggleHabit: (dateKey: string, habitId: string) => void;
   onOpenVideo: (exercise: ExerciseItem) => void;
   onGoToSchedule: () => void;
+  onGoToKnowledge: () => void;
 }
 
 export function TodayDashboard({
@@ -47,6 +58,7 @@ export function TodayDashboard({
   onToggleHabit,
   onOpenVideo,
   onGoToSchedule,
+  onGoToKnowledge,
 }: TodayDashboardProps) {
   const nowMs = useClientNowMs();
   const now = nowMs !== null ? new Date(nowMs) : null;
@@ -67,7 +79,7 @@ export function TodayDashboard({
   const isCompletedToday = (type: SessionType) =>
     now !== null &&
     appState.completedSessions.some(
-      (s) => s.date === todayKey && s.sessionType === type
+      (s) => getEffectiveSessionDateKey(s) === todayKey && s.sessionType === type
     );
 
   const completedHabits = now ? appState.habitsByDate[todayKey] ?? [] : [];
@@ -80,26 +92,32 @@ export function TodayDashboard({
     (s) => s.sessionType === 'evening'
   ).length;
 
-  const primaryEstMin = Math.max(
-    1,
-    Math.round(
-      estimateSessionDurationSeconds(
-        primarySession.exercises,
-        appState.overloadBonusSeconds
-      ) / 60
-    )
+  const primaryEstMin = estimateSessionMinutes(
+    primarySession,
+    appState.overloadBonusSeconds
   );
-  const secondaryEstMin = Math.max(
-    1,
-    Math.round(
-      estimateSessionDurationSeconds(
-        secondarySession.exercises,
-        appState.overloadBonusSeconds
-      ) / 60
-    )
+  const secondaryEstMin = estimateSessionMinutes(
+    secondarySession,
+    appState.overloadBonusSeconds
   );
 
   const facialDirective = getFacialDynamicDirective(appState.facialTightSide);
+
+  const makeupBanner = now
+    ? getTodayMakeupBanner(
+        appState.programStartDate || todayKey,
+        todayKey,
+        appState.completedSessions
+      )
+    : null;
+
+  const tipIndex = (() => {
+    const start = new Date(effectiveNow.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor(
+      (effectiveNow.getTime() - start.getTime()) / 86400000
+    );
+    return Math.abs(dayOfYear) % DAILY_TIPS.length;
+  })();
 
   const formattedClock = now
     ? now.toLocaleTimeString('vi-VN', {
@@ -119,9 +137,9 @@ export function TodayDashboard({
     : 'Hôm nay';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Top Context Greeting & Clock */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#1F2937] pb-5">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#1F2937] pb-5">
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-slate-400">
             <span className="capitalize">{formattedDate}</span>
@@ -142,12 +160,71 @@ export function TodayDashboard({
         </div>
       </header>
 
+      {/* Makeup reminder banner (missed recent session or soft reset) */}
+      {makeupBanner && makeupBanner.kind === 'makeup' && (
+        <section
+          aria-label="Nhắc tập bù"
+          className="rounded-2xl bg-amber-500/10 border border-amber-500/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+              <RotateCcw className="w-4 h-4" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-amber-200">
+                Bạn lỡ buổi {makeupBanner.item.sessionType === 'morning' ? 'Ca Sáng' : 'Ca Tối'}{' '}
+                {makeupBanner.item.dayName} ({makeupBanner.item.daysLate} ngày trước)
+                {makeupBanner.pendingCount > 1
+                  ? ` · còn ${makeupBanner.pendingCount} buổi chờ bù`
+                  : ''}
+              </p>
+              <p className="text-xs text-amber-100/80 leading-relaxed">
+                {makeupBanner.item.ruleText}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onStartSession(
+                makeupBanner.item.dayId,
+                makeupBanner.item.sessionType,
+                makeupBanner.item.dateKey
+              )
+            }
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#090D16] text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            <span>Tập bù buổi này</span>
+          </button>
+        </section>
+      )}
+
+      {makeupBanner && makeupBanner.kind === 'soft_reset' && (
+        <section
+          aria-label="Đề xuất reset mềm"
+          className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-4 sm:p-5 flex items-start gap-3"
+        >
+          <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-rose-200">
+              Đã lỡ {makeupBanner.consecutiveMissedDays} ngày liên tiếp — không cần tập bù dồn
+            </p>
+            <p className="text-xs text-rose-100/80 leading-relaxed">
+              Quy tắc: bỏ phần buổi cũ, quay lại đúng lịch hôm nay. Vào Cài đặt
+              đặt Tăng tiến về +0s trong 2 tuần đầu để cơ làm quen lại, sau đó
+              mới nâng +5s.
+            </p>
+          </div>
+        </section>
+      )}
+
       {/* Primary Focal Anchor: Time-Aware Highlighted Session */}
       <section aria-label="Buổi tập ưu tiên hiện tại">
-        <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-6 lg:p-7">
+        <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 sm:p-6 lg:p-7">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
             {/* Left Info & Action */}
-            <div className="lg:col-span-7 space-y-5">
+            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium">
                 <span
                   className={
@@ -168,7 +245,7 @@ export function TodayDashboard({
                   ·
                 </span>
                 <span className="text-slate-400 tabular-nums">
-                  ~{primaryEstMin} phút
+                  ~{primaryEstMin} phút (gồm khởi động + hạ nhiệt)
                 </span>
                 {appState.overloadBonusSeconds > 0 && (
                   <>
@@ -240,7 +317,7 @@ export function TodayDashboard({
                   onClick={onGoToSchedule}
                   className="w-full sm:w-auto min-h-[48px] px-4 py-3 rounded-xl bg-transparent hover:bg-slate-800/70 border border-[#1F2937] text-slate-300 font-medium text-sm inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Xem chi tiết lộ trình</span>
+                  <span>Lịch 30 ngày &amp; chi tiết</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
                 {isCompletedToday(primaryType) && (
@@ -285,7 +362,7 @@ export function TodayDashboard({
                         type="button"
                         onClick={() => onOpenVideo(ex)}
                         aria-label={`Xem video hướng dẫn ${ex.nameVi}`}
-                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80 transition-colors shrink-0 cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80 transition-colors shrink-0 cursor-pointer"
                       >
                         <Video className="w-4 h-4" />
                       </button>
@@ -293,15 +370,19 @@ export function TodayDashboard({
                   );
                 })}
               </ul>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Mỗi bài đều có sẵn video hướng dẫn đã chọn lọc — bấm biểu tượng
+                video để xem ngay trong app.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Secondary Row: 3 Key Metrics + Other Session Card */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Secondary Row: Key Metrics + Other Session */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* Compact Key Stats */}
-        <div className="lg:col-span-5 rounded-2xl bg-[#111827] border border-[#1F2937] p-5 flex flex-col justify-between gap-5">
+        <div className="lg:col-span-5 rounded-2xl bg-[#111827] border border-[#1F2937] p-5 flex flex-col justify-between gap-4">
           <div className="grid grid-cols-3 gap-4 divide-x divide-[#1F2937]">
             <div>
               <p className="text-xs text-slate-400">Chuỗi ngày</p>
@@ -340,9 +421,9 @@ export function TodayDashboard({
         </div>
 
         {/* Other Session of Today */}
-        <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1F2937] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1F2937] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
+            <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
               {secondaryType === 'morning' ? (
                 <Sun className="w-3.5 h-3.5 text-emerald-400" />
               ) : (
@@ -391,7 +472,7 @@ export function TodayDashboard({
               <span>Checklist Thói Quen Tà Đạo Hằng Ngày</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Thực hiện đủ 6 nguyên tắc để giảm mỡ bụng tối đa và ngăn lệch mặt quay lại.
+              Thực hiện đủ {DAILY_HABITS.length} nguyên tắc để giảm mỡ bụng tối đa và ngăn lệch mặt quay lại.
             </p>
           </div>
           <div className="text-sm font-mono font-bold tabular-nums text-emerald-400">
@@ -419,7 +500,7 @@ export function TodayDashboard({
                 role="checkbox"
                 aria-checked={checked}
                 onClick={() => onToggleHabit(todayKey, habit.id)}
-                className="w-full min-h-[56px] px-5 py-3.5 flex items-start sm:items-center justify-between gap-4 text-left hover:bg-slate-800/40 transition-colors cursor-pointer"
+                className="w-full min-h-[56px] px-4 sm:px-5 py-3.5 flex items-start sm:items-center justify-between gap-4 text-left hover:bg-slate-800/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-start gap-3.5 min-w-0">
                   <span
@@ -451,6 +532,75 @@ export function TodayDashboard({
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Quick Knowledge, Nutrition & Movement Card */}
+      <section
+        aria-labelledby="quick-knowledge-heading"
+        className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2
+            id="quick-knowledge-heading"
+            className="font-display text-2xl font-bold text-slate-50 flex items-center gap-2"
+          >
+            <BookOpen className="w-5 h-5 text-emerald-400" />
+            <span>Ăn Uống – Vận Động – Kiến Thức Hôm Nay</span>
+          </h2>
+          <button
+            type="button"
+            onClick={onGoToKnowledge}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <span>Mở cẩm nang kiến thức</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
+            <p className="text-xs font-bold text-lime-400 flex items-center gap-1.5">
+              <Salad className="w-3.5 h-3.5" />
+              <span>Ăn uống nhanh</span>
+            </p>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              1/2 đĩa rau – 1/4 đạm nạc – 1/4 tinh bột chậm; đạm ~1,6–2,2 g/kg
+              cân nặng; uống 2–2,5 lít nước; cắt đường lỏng.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
+            <p className="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+              <Footprints className="w-3.5 h-3.5" />
+              <span>Vận động cả ngày</span>
+            </p>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              7.000–10.000 bước/ngày; đi bộ 10 phút sau mỗi bữa ăn; cứ 45–60
+              phút ngồi thì đứng lên vươn vai 2 phút.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
+            <p className="text-xs font-bold text-violet-400 flex items-center gap-1.5">
+              <BedDouble className="w-3.5 h-3.5" />
+              <span>Phục hồi &amp; giấc ngủ</span>
+            </p>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Ngủ đủ 7–8 tiếng, nằm ngửa, không cắn chặt răng. Chủ Nhật là ngày
+              phục hồi chủ động — Ca Tối có thể nghỉ không cần bù.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-[#090D16] border border-amber-500/25 p-4 flex items-start gap-3">
+          <Lightbulb className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-[11px] font-bold text-amber-400 uppercase tracking-wide">
+              Tip tà đạo hôm nay
+            </p>
+            <p className="text-xs text-slate-200 leading-relaxed mt-0.5">
+              {DAILY_TIPS[tipIndex]}
+            </p>
+          </div>
         </div>
       </section>
     </div>

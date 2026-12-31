@@ -16,6 +16,13 @@ import {
   Sun,
   Moon,
   AlertTriangle,
+  Clock,
+  Target,
+  Wind,
+  ListChecks,
+  ChevronDown,
+  ChevronUp,
+  RotateCcw as MakeupIcon,
 } from 'lucide-react';
 import type {
   DayId,
@@ -24,7 +31,13 @@ import type {
   ShadowPtState,
 } from '@/lib/types';
 import { WEEKLY_SCHEDULE } from '@/lib/workoutData';
-import { formatTimerMmSs, getDayPlan } from '@/lib/scheduleLogic';
+import {
+  estimateSessionMinutes,
+  formatTimerMmSs,
+  getDateKey,
+  getDayPlan,
+} from '@/lib/scheduleLogic';
+import { formatDayMonth } from '@/lib/progressCalendar';
 import {
   addExtraTime,
   createInitialWorkoutState,
@@ -45,6 +58,8 @@ import { ExercisePoseSvg } from './ExercisePoseSvg';
 interface WorkoutPlayerProps {
   selectedDayId: DayId;
   selectedSessionType: SessionType;
+  /** If set, this session is a makeup credited to that planned date. */
+  targetDateKey?: string | null;
   appState: ShadowPtState;
   onSelectSession: (dayId: DayId, sessionType: SessionType) => void;
   onToggleSound: () => void;
@@ -53,14 +68,20 @@ interface WorkoutPlayerProps {
   onSessionCompleted: (
     dayId: DayId,
     sessionType: SessionType,
-    totalSeconds: number
+    totalSeconds: number,
+    forDateKey?: string
   ) => void;
   onBackToToday: () => void;
+}
+
+interface MinimalWakeLock {
+  release: () => Promise<void>;
 }
 
 export function WorkoutPlayer({
   selectedDayId,
   selectedSessionType,
+  targetDateKey,
   appState,
   onSelectSession,
   onToggleSound,
@@ -73,6 +94,10 @@ export function WorkoutPlayer({
   const session =
     selectedSessionType === 'morning' ? dayPlan.morning : dayPlan.evening;
 
+  const todayKey = getDateKey(new Date());
+  const isMakeupSession = Boolean(targetDateKey && targetDateKey < todayKey);
+  const isAdvanceSession = Boolean(targetDateKey && targetDateKey > todayKey);
+
   const [engine, setEngine] = useState<WorkoutEngineState>(() =>
     createInitialWorkoutState(
       session.exercises,
@@ -80,6 +105,7 @@ export function WorkoutPlayer({
       appState.overloadBonusSeconds
     )
   );
+  const [stepsOpenFor, setStepsOpenFor] = useState<string | null>(null);
 
   const hasLoggedCompletionRef = useRef(false);
   const soundEnabledRef = useRef(appState.soundEnabled);
@@ -94,6 +120,39 @@ export function WorkoutPlayer({
   useEffect(() => {
     return () => stopSpeech();
   }, []);
+
+  // Keep screen awake while the timer is running (important on phones placed on the floor).
+  useEffect(() => {
+    const isRunning =
+      engine.phase !== 'idle' &&
+      engine.phase !== 'complete' &&
+      !engine.isPaused;
+    if (!isRunning) return;
+
+    let cancelled = false;
+    let sentinel: MinimalWakeLock | null = null;
+
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<MinimalWakeLock> };
+    };
+    if (nav.wakeLock) {
+      nav.wakeLock
+        .request('screen')
+        .then((s) => {
+          if (cancelled) {
+            void s.release().catch(() => undefined);
+          } else {
+            sentinel = s;
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      cancelled = true;
+      if (sentinel) void sentinel.release().catch(() => undefined);
+    };
+  }, [engine.phase, engine.isPaused]);
 
   // Main 1-second hands-free countdown loop
   useEffect(() => {
@@ -128,7 +187,8 @@ export function WorkoutPlayer({
       onSessionCompleted(
         selectedDayId,
         selectedSessionType,
-        engine.elapsedWorkoutSeconds
+        engine.elapsedWorkoutSeconds,
+        targetDateKey ?? undefined
       );
     }
   }, [
@@ -137,24 +197,56 @@ export function WorkoutPlayer({
     onSessionCompleted,
     selectedDayId,
     selectedSessionType,
+    targetDateKey,
   ]);
 
   const currentSegment = engine.segments[engine.currentSegmentIndex];
   const nextSegment = engine.segments[engine.currentSegmentIndex + 1];
 
+  const stepsOpen = stepsOpenFor === currentSegment?.id;
+
   const overallProgressRatio = useMemo(() => {
     if (engine.segments.length === 0) return 0;
     if (engine.phase === 'complete') return 1;
-    return engine.currentSegmentIndex / engine.segments.length;
+    return (
+      (engine.currentSegmentIndex +
+        (engine.phase === 'idle' ? 0 : 0.5)) /
+      engine.segments.length
+    );
   }, [engine.currentSegmentIndex, engine.segments.length, engine.phase]);
+
+  const remainingSessionSeconds = useMemo(() => {
+    if (engine.phase === 'complete') return 0;
+    let total = 0;
+    for (let i = engine.currentSegmentIndex; i < engine.segments.length; i += 1) {
+      const seg = engine.segments[i];
+      if (i === engine.currentSegmentIndex) {
+        if (engine.phase === 'idle') {
+          total += 5 + seg.holdSeconds + seg.restSeconds;
+        } else {
+          total += engine.remainingSeconds + (engine.phase === 'work' ? seg.restSeconds : 0);
+        }
+      } else {
+        total += 5 + seg.holdSeconds + seg.restSeconds;
+      }
+    }
+    return total;
+  }, [
+    engine.currentSegmentIndex,
+    engine.phase,
+    engine.remainingSeconds,
+    engine.segments,
+  ]);
 
   const phaseProgressRatio =
     engine.phaseTotalSeconds > 0
-      ? Math.max(
-          0,
-          Math.min(1, engine.remainingSeconds / engine.phaseTotalSeconds)
-        )
+      ? Math.max(0, Math.min(1, engine.remainingSeconds / engine.phaseTotalSeconds))
       : 0;
+
+  const estMinutes = estimateSessionMinutes(
+    session,
+    appState.overloadBonusSeconds
+  );
 
   const handleStart = () => {
     primeAudioEngine();
@@ -199,7 +291,6 @@ export function WorkoutPlayer({
   };
 
   const handleOpenVideoWhileTraining = (ex: ExerciseItem) => {
-    // Auto-pause clock when opening video guide
     if (engine.phase !== 'idle' && engine.phase !== 'complete' && !engine.isPaused) {
       setEngine((prev) => setPausedWorkout(prev, true));
     }
@@ -247,9 +338,9 @@ export function WorkoutPlayer({
   })();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Top Toolbar: Session Selector + Audio/Speech Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1F2937] pb-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#1F2937] pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="player-day-select" className="sr-only">
             Chọn ngày tập
@@ -307,7 +398,7 @@ export function WorkoutPlayer({
             type="button"
             onClick={onToggleSound}
             aria-pressed={appState.soundEnabled}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               appState.soundEnabled
                 ? 'bg-[#111827] border-emerald-500/40 text-emerald-300'
                 : 'bg-[#111827] border-[#1F2937] text-slate-400'
@@ -325,7 +416,7 @@ export function WorkoutPlayer({
             type="button"
             onClick={onToggleVoice}
             aria-pressed={appState.voiceEnabled}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               appState.voiceEnabled
                 ? 'bg-[#111827] border-emerald-500/40 text-emerald-300'
                 : 'bg-[#111827] border-[#1F2937] text-slate-400'
@@ -341,21 +432,49 @@ export function WorkoutPlayer({
         </div>
       </div>
 
+      {/* Makeup / advance banner */}
+      {isMakeupSession && targetDateKey && (
+        <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 px-4 py-3 flex items-center gap-2.5 text-xs text-amber-200">
+          <MakeupIcon className="w-4 h-4 shrink-0" />
+          <span>
+            Chế độ <strong>tập bù</strong> cho buổi ngày{' '}
+            <strong>{formatDayMonth(targetDateKey)}</strong> ({dayPlan.dayName}). Hoàn
+            thành xong sẽ được tính công vào đúng ngày bị lỡ.
+          </span>
+        </div>
+      )}
+      {isAdvanceSession && targetDateKey && (
+        <div className="rounded-xl bg-sky-500/10 border border-sky-500/40 px-4 py-3 flex items-center gap-2.5 text-xs text-sky-200">
+          <MakeupIcon className="w-4 h-4 shrink-0" />
+          <span>
+            Chế độ <strong>tập trước</strong> cho buổi ngày{' '}
+            <strong>{formatDayMonth(targetDateKey)}</strong> ({dayPlan.dayName}). Hoàn
+            thành xong sẽ được tính công vào đúng ngày đó, không làm sai lệch ngày
+            hôm nay.
+          </span>
+        </div>
+      )}
+
       {/* Main Hands-Free Workout HUD */}
       {engine.phase === 'complete' ? (
-        <div className="rounded-2xl bg-[#111827] border border-emerald-500/40 p-8 text-center space-y-6">
+        <div className="rounded-2xl bg-[#111827] border border-emerald-500/40 p-6 sm:p-8 text-center space-y-6">
           <div className="mx-auto w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-9 h-9" />
           </div>
           <div className="space-y-2">
-            <h2 className="font-display text-4xl font-bold text-slate-50">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-50">
               Hoàn thành {session.title}
             </h2>
-            <p className="text-sm text-slate-300 max-w-lg mx-auto">
-              Buổi tập đã được lưu vào lịch sử tiến độ và chuỗi ngày tập (Streak) của bạn. Uống thêm nước lọc và giữ tư thế cổ thẳng.
+            <p className="text-sm text-slate-300 max-w-lg mx-auto leading-relaxed">
+              {isMakeupSession && targetDateKey
+                ? `Buổi tập bù cho ngày ${formatDayMonth(targetDateKey)} đã được ghi nhận vào lịch. `
+                : isAdvanceSession && targetDateKey
+                ? `Buổi tập trước cho ngày ${formatDayMonth(targetDateKey)} đã được ghi nhận vào lịch. `
+                : 'Buổi tập đã được lưu vào lịch sử tiến độ và chuỗi ngày tập (Streak). '}
+              Uống thêm nước lọc và giữ tư thế cổ thẳng.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-8 py-4 border-y border-[#1F2937] text-sm">
+          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8 py-4 border-y border-[#1F2937] text-sm">
             <div>
               <p className="text-xs text-slate-400">Tổng số hiệp</p>
               <p className="font-mono text-2xl font-bold text-emerald-400 tabular-nums mt-0.5">
@@ -395,18 +514,24 @@ export function WorkoutPlayer({
         </div>
       ) : (
         <div
-          className={`rounded-2xl bg-[#111827] border ${phaseMeta.borderClass} p-5 sm:p-8 space-y-6`}
+          className={`rounded-2xl bg-[#111827] border ${phaseMeta.borderClass} p-4 sm:p-7 space-y-5 sm:space-y-6`}
           data-testid="workout-hud"
           data-phase={engine.phase}
         >
-          {/* Overall session progress bar */}
+          {/* Session header + overall progress */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-semibold text-slate-200 truncate">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span className="font-semibold text-slate-200 truncate max-w-[60%]">
                 {dayPlan.dayName} · {session.title}
               </span>
-              <span className="font-mono tabular-nums shrink-0">
-                Hiệp {Math.min(engine.currentSegmentIndex + 1, engine.segments.length)}/{engine.segments.length}
+              <span className="flex items-center gap-3 shrink-0 tabular-nums">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  Còn ~{Math.max(1, Math.ceil(remainingSessionSeconds / 60))} phút
+                </span>
+                <span className="font-mono">
+                  Hiệp {Math.min(engine.currentSegmentIndex + 1, engine.segments.length)}/{engine.segments.length}
+                </span>
               </span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-[#090D16] overflow-hidden">
@@ -418,18 +543,18 @@ export function WorkoutPlayer({
           </div>
 
           {currentSegment && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 lg:items-start">
               {/* Giant Floor-Readable Countdown Column */}
-              <div className="lg:col-span-6 flex flex-col items-center text-center space-y-4">
+              <div className="lg:col-span-6 flex flex-col items-center text-center space-y-3 sm:space-y-4">
                 <p
-                  className={`text-sm sm:text-base font-bold tracking-wider ${phaseMeta.colorClass}`}
+                  className={`text-xs sm:text-base font-bold tracking-wider ${phaseMeta.colorClass}`}
                 >
                   {phaseMeta.label}
                 </p>
 
                 {/* Oversized Timer */}
                 <div
-                  className={`font-display text-[6.5rem] sm:text-[8.5rem] leading-none font-bold tabular-nums tracking-tight ${
+                  className={`font-display text-[clamp(4.75rem,27vw,8.5rem)] leading-none font-bold tabular-nums tracking-tight ${
                     engine.phase === 'work'
                       ? 'text-emerald-400'
                       : engine.phase === 'rest' || engine.phase === 'prepare'
@@ -455,17 +580,47 @@ export function WorkoutPlayer({
 
                 {/* Current Exercise Title & Set Info */}
                 <div className="space-y-1">
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-50">
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-50 text-balance">
                     {currentSegment.exercise.nameVi}
                     {currentSegment.side ? ` — Tay ${currentSegment.side}` : ''}
                   </h2>
                   <p className="text-xs text-slate-400">
-                    {currentSegment.exercise.nameEn} · Hiệp {currentSegment.setNumber}/{currentSegment.totalSets}
+                    {currentSegment.exercise.nameEn} · Hiệp {currentSegment.setNumber}/
+                    {currentSegment.totalSets}
                   </p>
                 </div>
 
+                {/* Idle: session overview + warm-up */}
+                {engine.phase === 'idle' && (
+                  <div className="w-full rounded-xl bg-[#090D16] border border-[#1F2937] p-4 text-left space-y-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                      <span className="text-emerald-400 font-semibold">
+                        {dayPlan.dayName} · {session.timeWindow}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">~{estMinutes} phút</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{session.exercises.length} bài</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                        <Wind className="w-3.5 h-3.5" />
+                        <span>Khởi động trước khi bấm bắt đầu</span>
+                      </p>
+                      <ul className="space-y-1 text-xs text-slate-300 leading-relaxed">
+                        {session.warmup.map((step, idx) => (
+                          <li key={idx} className="flex gap-2">
+                            <span className="text-slate-500" aria-hidden="true">•</span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
                 {/* Hands-Free Primary & Quick Controls */}
-                <div className="w-full pt-2 flex flex-wrap items-center justify-center gap-3">
+                <div className="w-full pt-1 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
                   {engine.phase === 'idle' ? (
                     <button
                       type="button"
@@ -526,15 +681,15 @@ export function WorkoutPlayer({
                 </div>
               </div>
 
-              {/* Right Column: Posture SVG, Hack Cue, Video Guide, Up Next */}
+              {/* Right Column: Posture SVG, Hack Cue, Details, Video Guide, Up Next */}
               <div className="lg:col-span-6 space-y-4 lg:border-l lg:border-[#1F2937] lg:pl-7">
                 <ExercisePoseSvg
                   poseKey={currentSegment.exercise.poseKey}
-                  className="w-full h-40"
+                  className="w-full h-36 sm:h-40"
                 />
 
                 {/* Hack Cue */}
-                <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-4 space-y-1.5">
+                <div className="rounded-xl bg-[#090D16] border border-amber-500/25 p-4 space-y-1.5">
                   <p className="text-xs font-bold text-amber-400">
                     Mẹo &ldquo;Tà đạo&rdquo; (Điểm cần gồng)
                   </p>
@@ -543,18 +698,75 @@ export function WorkoutPlayer({
                   </p>
                 </div>
 
+                {/* Benefit & breathing */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {currentSegment.exercise.benefit && (
+                    <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5 space-y-1">
+                      <p className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
+                        <Target className="w-3.5 h-3.5" />
+                        <span>Vì sao hiệu quả</span>
+                      </p>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        {currentSegment.exercise.benefit}
+                      </p>
+                    </div>
+                  )}
+                  {currentSegment.exercise.breathingCue && (
+                    <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5 space-y-1">
+                      <p className="text-[11px] font-bold text-sky-400 flex items-center gap-1.5">
+                        <Wind className="w-3.5 h-3.5" />
+                        <span>Nhịp thở</span>
+                      </p>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        {currentSegment.exercise.breathingCue}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 {/* Mistakes */}
                 <div className="space-y-1.5">
                   <p className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                     <span>Lỗi sai cần tránh</span>
                   </p>
-                  <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                  <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4 leading-relaxed">
                     {currentSegment.exercise.mistakes.map((m, idx) => (
                       <li key={idx}>{m}</li>
                     ))}
                   </ul>
                 </div>
+
+                {/* Steps toggle */}
+                {currentSegment.exercise.steps.length > 0 && (
+                  <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStepsOpenFor(stepsOpen ? null : currentSegment.id)
+                      }
+                      aria-expanded={stepsOpen}
+                      className="w-full min-h-[32px] flex items-center justify-between gap-2 text-xs font-semibold text-emerald-400 cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <ListChecks className="w-3.5 h-3.5" />
+                        Hướng dẫn tư thế từng bước ({currentSegment.exercise.steps.length} bước)
+                      </span>
+                      {stepsOpen ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
+                    {stepsOpen && (
+                      <ol className="mt-2.5 space-y-1.5 text-xs text-slate-300 list-decimal pl-4 leading-relaxed">
+                        {currentSegment.exercise.steps.map((step, idx) => (
+                          <li key={idx}>{step}</li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                )}
 
                 {/* Video Button (Auto-pauses workout) */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1F2937]">
@@ -579,6 +791,11 @@ export function WorkoutPlayer({
                     </p>
                   )}
                 </div>
+
+                {/* Cool-down reminder when complete */}
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Hạ nhiệt sau buổi: {session.cooldown[0]}
+                </p>
               </div>
             </div>
           )}

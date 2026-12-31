@@ -37,31 +37,49 @@ export const DAILY_HABITS: HabitDefinition[] = [
     detail: 'Tránh trà sữa, nước ngọt, nước đóng chai để giảm tích mỡ nội tạng và giữ bụng phẳng.',
     category: 'Dinh dưỡng',
   },
+  {
+    id: 'walk_after_meal',
+    title: 'Đi bộ 10 phút sau bữa ăn',
+    detail: 'Giảm đường huyết sau ăn, hỗ trợ tiêu hóa và cộng thêm vận động nền (NEAT) đốt mỡ bụng.',
+    category: 'Vận động',
+  },
+  {
+    id: 'sleep_7h',
+    title: 'Ngủ đủ 7–8 tiếng',
+    detail: 'Thiếu ngủ làm cortisol và cơn thèm ăn tăng, khiến mỡ bụng khó giảm và cơ chậm hồi phục.',
+    category: 'Phục hồi',
+  },
 ];
 
-export const DEFAULT_SEED_METRICS: BodyMetricEntry[] = [
-  {
-    id: 'seed-w1',
-    date: '2026-12-10',
-    waistCm: 84.5,
-    weightKg: 71.2,
-    note: 'Tuần 1 — Bắt đầu lộ trình Isometric',
-  },
-  {
-    id: 'seed-w2',
-    date: '2026-12-17',
-    waistCm: 83.2,
-    weightKg: 70.6,
-    note: 'Tuần 2 — Bụng sáng gọn rõ nhờ Stomach Vacuum',
-  },
-  {
-    id: 'seed-w3',
-    date: '2026-12-24',
-    waistCm: 82.0,
-    weightKg: 70.1,
-    note: 'Tuần 3 — Tăng tiến +5s RKC Plank & Leg Hold',
-  },
+// No fake body measurements: the user starts logging real waist/weight data from day 1.
+export const DEFAULT_SEED_METRICS: BodyMetricEntry[] = [];
+
+export const MORNING_WARMUP = [
+  'Xoay cổ chậm 5 vòng mỗi bên, xoay vai 10 vòng ra sau (30 giây).',
+  'Hít thở bụng 5 nhịp: hít mũi 4 giây phình bụng, thở miệng 6 giây xẹp bụng.',
+  'Đứng nâng gối nhẹ tại chỗ 20 giây + vươn vai lên trần 10 giây.',
 ];
+
+export const MORNING_COOLDOWN = [
+  'Thở 4-6 năm nhịp để hạ nhịp tim và kích hoạt hệ thần kinh phó giao cảm.',
+  'Vươn vai lên trần, xoay nhẹ cổ sang 2 bên, uống 200-300ml nước lọc.',
+];
+
+export const EVENING_WARMUP = [
+  'Xoay cổ – vai – cổ tay – cổ chân 30 giây mỗi khớp.',
+  'Cat-Cow (vòm lưng – ưỡn lưng) 8 nhịp chậm trên thảm.',
+  'Squat không tạ 10 nhịp + hít thở bụng sâu 5 nhịp.',
+];
+
+export const EVENING_COOLDOWN = [
+  'Thở 4-6 năm nhịp, thả lỏng vai và hàm (răng không cắn chặt).',
+  'Giãn ngực, lưng và cơ chân 30 giây mỗi vùng; uống nước.',
+];
+
+export const WARMUP_COOLDOWN_SECONDS: Record<'morning' | 'evening', number> = {
+  morning: 150, // ~90s warm-up + ~60s cool-down
+  evening: 240, // ~120s warm-up + ~120s cool-down
+};
 
 // Master Exercise Library (canonical IDs so custom YouTube URLs persist across days)
 const EX = {
@@ -91,6 +109,11 @@ const EX = {
     poseKey: 'stomach-vacuum',
     youtubeQueryEn: 'stomach vacuum exercise proper form tutorial',
     youtubeQueryVi: 'hướng dẫn tập stomach vacuum hóp bụng chân không chuẩn',
+    defaultVideoId: 'j9wLVOBpNjc',
+    videoTitle: 'Fraser Wilson — How To Stomach Vacuum',
+    benefit:
+      'Huấn luyện trực tiếp cơ ngang bụng (TVA) — lớp cơ nịt bụng bên trong giúp thành bụng phẳng và gọn hơn khi thả lỏng.',
+    breathingCue: 'Thở ra kiệt khí trước khi hóp; giữ hơi rỗng, không nín khi phổi còn căng.',
   }),
 
   rkcPlank: (sets = 3, holdSeconds = 25, isMaxHold = false): ExerciseItem => ({
@@ -122,6 +145,11 @@ const EX = {
     poseKey: 'rkc-plank',
     youtubeQueryEn: 'RKC plank technique proper form hardstyle',
     youtubeQueryVi: 'hướng dẫn tập RKC plank siết bụng cực đại',
+    defaultVideoId: 'w_KhpjMWVNM',
+    videoTitle: 'Zack Henderson — The RKC Plank ("Hardstyle")',
+    benefit:
+      'Gồng tối đa toàn bộ cơ lõi tạo căng cơ cao khiến cơ thể đốt năng lượng thêm sau tập (EPOC) và tăng độ chắc thành bụng.',
+    breathingCue: 'Thở ngắn qua kẽ răng, giữ bụng vẫn siết cứng — tuyệt đối không nín thở lâu.',
   }),
 
   legHold45: (sets = 3, holdSeconds = 30): ExerciseItem => ({
@@ -150,6 +178,11 @@ const EX = {
     poseKey: 'leg-hold-45',
     youtubeQueryEn: 'hollow leg hold 45 degree lower abs isometric',
     youtubeQueryVi: 'bài tập nằm giữ chân 45 độ siết bụng dưới không võng lưng',
+    defaultVideoId: 'fqzMd87uNTI',
+    videoTitle: 'Bobby Maximus — Leg Raise Hold (How To)',
+    benefit:
+      'Tạo căng liên tục cho bụng dưới và cơ gập hông ở góc 45° — vùng mỡ bụng dưới cứng đầu nhất — mà không cần gập bụng ồn ào.',
+    breathingCue: 'Thở đều, thở ra nhẹ khi bụng căng nhất; không nín thở.',
   }),
 
   facialMorningCombo: (): ExerciseItem => ({
@@ -180,6 +213,11 @@ const EX = {
     poseKey: 'facial-combo',
     youtubeQueryEn: 'fix facial asymmetry SCM stretch chin tucks masseter release',
     youtubeQueryVi: 'bài tập cải thiện lệch mặt giãn cơ cổ nhả cơ cắn chin tucks',
+    defaultVideoId: 'oJIk2PyukjY',
+    videoTitle: 'HisDream — The Ultimate All-in-One Face Fix Routine (5 phút)',
+    benefit:
+      'Nhả cơ cổ – cơ cắn đang co kéo lệch và kích hoạt bên má yếu hơn, kết hợp tư thế lưỡi chuẩn để đường viền hàm cân hơn theo thời gian.',
+    breathingCue: 'Thở ra dài 6 giây mỗi lần giãn cơ cổ; khi day cơ cắn giữ hàm hơi mở và thở đều.',
   }),
 
   facialEveningTmj: (): ExerciseItem => ({
@@ -209,6 +247,11 @@ const EX = {
     poseKey: 'tmj-relax',
     youtubeQueryEn: 'TMJ masseter release relaxation massage before sleep',
     youtubeQueryVi: 'massage nhả cơ cắn giảm lệch mặt thư giãn khớp hàm trước khi ngủ',
+    defaultVideoId: 'glACOuj9voA',
+    videoTitle: 'Massage Sloth — Myofascial release for TMJ / jaw pain',
+    benefit:
+      'Giảm căng cơ cắn – cơ thái dương tích tụ sau cả ngày làm việc, hạn chế nghiến răng ban đêm và giúp mặt thư giãn đều hai bên khi ngủ.',
+    breathingCue: 'Mỗi lượt miết thở ra thật dài bằng miệng, thả lỏng quai hàm.',
   }),
 
   facialDeepCombo: (): ExerciseItem => ({
@@ -239,6 +282,11 @@ const EX = {
     poseKey: 'facial-combo',
     youtubeQueryEn: 'deep facial asymmetry correction routine neck posture masseter',
     youtubeQueryVi: 'lộ trình tập cải thiện lệch mặt chuyên sâu tại nhà',
+    defaultVideoId: 'NFSXQtDF5tE',
+    videoTitle: 'Oscar Patel — I Spent 175 Days Fixing My Asymmetry (4-Step Guide)',
+    benefit:
+      'Buổi tổng hợp cuối tuần xử lý đồng thời trục cổ, cơ cắn và cơ má — 3 yếu tố hay gây lệch mặt nhất.',
+    breathingCue: 'Thở sâu bằng mũi, thở ra dài khi giãn; tránh nghiến răng trong suốt bài.',
   }),
 
   bottomPushup: (sets = 4, holdSeconds = 25): ExerciseItem => ({
@@ -267,6 +315,11 @@ const EX = {
     poseKey: 'bottom-pushup',
     youtubeQueryEn: 'bottom push up isometric hold chest tension calisthenics',
     youtubeQueryVi: 'hướng dẫn giữ chống đẩy tĩnh sát sàn isometric push up',
+    defaultVideoId: '3xH7iY0-xmc',
+    videoTitle: 'Beautiful Strength Fitness — An Effective Isometric Push-Up for Building Your Chest',
+    benefit:
+      'Giữ ngực ở vùng căng dài nhất (bottom range) với thời gian dưới tải cao tạo kích thích tăng cơ ngực, vai trước và tay sau mà không cần tạ.',
+    breathingCue: 'Thở đều từng nhịp ngắn, giữ bụng siết cứng để bảo vệ thắt lưng.',
   }),
 
   prayerPress: (sets = 3, holdSeconds = 20): ExerciseItem => ({
@@ -295,6 +348,11 @@ const EX = {
     poseKey: 'prayer-press',
     youtubeQueryEn: 'isometric prayer press chest squeeze workout no equipment',
     youtubeQueryVi: 'bài tập ép lòng bàn tay gồng cơ ngực isometric prayer press',
+    defaultVideoId: '3MR2QWZU9Ao',
+    videoTitle: 'Pearman Fitness — How to Pump Up The Chest: Isometric Chest Exercises',
+    benefit:
+      'Tạo lực kháng đối kháng tối đa ngay giữa ngực mà không cần dụng cụ — bơm máu và kích thích ngực giữa rất nhanh.',
+    breathingCue: 'Thở ra đều qua miệng khi đang ép 100%, không nín thở lâu.',
   }),
 
   supineElbowPress: (sets = 4, holdSeconds = 25): ExerciseItem => ({
@@ -323,6 +381,11 @@ const EX = {
     poseKey: 'supine-elbow-press',
     youtubeQueryEn: 'back widow exercise supine floor elbow press isometric back',
     youtubeQueryVi: 'bài tập lưng tại nhà không dụng cụ back widow ấn cùi chỏ xuống sàn',
+    defaultVideoId: 'ep6MsYPCKuc',
+    videoTitle: 'Brian Moyle Fitness — How to do the Back Widow',
+    benefit:
+      'Không cần xà đơn vẫn dựng dày lưng trên, xô và vai sau — giúp thân trên có chiều rộng chữ V và tư thế đỡ gù.',
+    breathingCue: 'Thở ra khi ấn cùi chỏ nâng ngực, hít vào nhẹ khi giữ ổn định.',
   }),
 
   selfResistedBicep: (sets = 3, holdSeconds = 15): ExerciseItem => ({
@@ -352,6 +415,11 @@ const EX = {
     poseKey: 'bicep-self-resist',
     youtubeQueryEn: 'self resisted isometric bicep curl no equipment max tension',
     youtubeQueryVi: 'tập bắp tay trước tại nhà không tạ tự kháng lực isometric bicep',
+    defaultVideoId: '3LixnZr0YKo',
+    videoTitle: 'Nutracheck — Self resisted Bicep Curls',
+    benefit:
+      'Tự tạo kháng lực 100% giúp bắp tay trước căng tối đa ở góc 90° — kích thích tăng cơ mà không cần tạ hay dây kháng lực.',
+    breathingCue: 'Thở ngắn đều qua miệng, giữ thân người cố định không rung lắc.',
   }),
 
   hollowBody: (sets = 3, holdSeconds = 30): ExerciseItem => ({
@@ -380,6 +448,11 @@ const EX = {
     poseKey: 'hollow-body',
     youtubeQueryEn: 'hollow body hold proper form gymnastics core',
     youtubeQueryVi: 'hướng dẫn tập hollow body hold giữ thân hình quả chuối chuẩn',
+    defaultVideoId: 'hf00_b2sRdc',
+    videoTitle: "Men's Health — How to Perfect Your Hollow Hold (Form Check)",
+    benefit:
+      'Khóa toàn bộ cơ bụng trước – bụng dưới trong một đường cong căng liên tục, nền tảng để lộ 6 múi khi mỡ giảm.',
+    breathingCue: 'Thở nông đều, giữ bụng vẫn gồng chặt; tránh nín thở.',
   }),
 
   pseudoPlancheLean: (sets = 4, holdSeconds = 25): ExerciseItem => ({
@@ -408,6 +481,11 @@ const EX = {
     poseKey: 'pseudo-planche',
     youtubeQueryEn: 'planche lean proper form shoulders calisthenics isometric',
     youtubeQueryVi: 'hướng dẫn tập planche lean đổ người siết vai ngực trên',
+    defaultVideoId: 'wKV5zVJTYBo',
+    videoTitle: 'Vitality — How To Planche Lean Correctly (Beginner Tutorial)',
+    benefit:
+      'Dồn gần như toàn bộ trọng lượng cơ thể lên vai trước và ngực trên, giúp vai tròn căng và tạo nền cho các động tác calisthenics nâng cao.',
+    breathingCue: 'Thở đều, siết bụng và mông để thân người không võng; dừng lại nếu cổ tay đau nhói.',
   }),
 
   pikeHold: (sets = 3, holdSeconds = 25): ExerciseItem => ({
@@ -436,6 +514,11 @@ const EX = {
     poseKey: 'pike-hold',
     youtubeQueryEn: 'pike push up isometric hold shoulder workout calisthenics',
     youtubeQueryVi: 'hướng dẫn tập pike push up hold ép vai không dụng cụ',
+    defaultVideoId: 'lIZ_C4VJnmc',
+    videoTitle: 'Chris Calisthenics — How to Master the Pike Pushup (Tutorial + Progressions)',
+    benefit:
+      'Tập trung tải lên cơ vai giữa – vai trước và tay sau — yếu tố tạo bờ vai rộng, săn chắc mà không cần tạ đẩy vai.',
+    breathingCue: 'Thở đều, không nín; nếu cổ vai căng quá hãy nâng đầu về giữa hai tay để giảm tải.',
   }),
 
   proneYtw: (sets = 3, holdSeconds = 30): ExerciseItem => ({
@@ -464,6 +547,11 @@ const EX = {
     poseKey: 'prone-ytw',
     youtubeQueryEn: 'prone Y T W isometric hold upper back rear delts',
     youtubeQueryVi: 'bài tập nằm sấp Y T W siết lưng giữa vai sau tại nhà',
+    defaultVideoId: 'QdGTI4Lshg4',
+    videoTitle: 'The Active Life — Prone Y T W',
+    benefit:
+      'Đánh thức nhóm cơ lưng giữa và vai sau thường bị bỏ quên, kéo vai về sau – mở ngực và giảm gù lưng do ngồi nhiều.',
+    breathingCue: 'Thở ra khi nhấc tay lên, hít vào khi chuyển dáng tay; giữ cổ dài thả lỏng.',
   }),
 
   selfResistedHammer: (sets = 3, holdSeconds = 15): ExerciseItem => ({
@@ -493,6 +581,11 @@ const EX = {
     poseKey: 'hammer-self-resist',
     youtubeQueryEn: 'self resisted isometric hammer curl forearms biceps no equipment',
     youtubeQueryVi: 'tập bắp tay cẳng tay không tạ tự kháng lực hammer hold',
+    defaultVideoId: 'Pq3AQn3Q4oY',
+    videoTitle: 'Tommy P Fitness — Self Resistance Hammer Curl',
+    benefit:
+      'Góc cầm búa đánh trực diện cơ brachialis nằm dưới bắp tay, giúp cánh tay trông dày và đầy đặn hơn cả khi không có tạ.',
+    breathingCue: 'Thở ngắn đều, giữ cổ tay thẳng và thân người không lắc.',
   }),
 
   vSitHold: (sets = 3, holdSeconds = 25): ExerciseItem => ({
@@ -521,6 +614,11 @@ const EX = {
     poseKey: 'v-sit',
     youtubeQueryEn: 'V sit isometric hold abs proper form',
     youtubeQueryVi: 'hướng dẫn tập V-sit giữ bụng chữ V lên 6 múi',
+    defaultVideoId: 'aY6MbBH5lw4',
+    videoTitle: 'Urbacise — V-sit Hold Exercise (How to Tutorial)',
+    benefit:
+      'Co toàn bộ cơ bụng ở góc gập sâu — bài bổ trợ trực tiếp cho mục tiêu 6 múi sau khi đã làm phẳng bụng.',
+    breathingCue: 'Thở nông đều, giữ bụng gồng; hạ chân cao hơn nếu thấy đau xương cụt.',
   }),
 
   wallSit: (sets = 2, holdSeconds = 45): ExerciseItem => ({
@@ -549,6 +647,11 @@ const EX = {
     poseKey: 'wall-sit',
     youtubeQueryEn: 'wall sit proper form isometric leg exercise',
     youtubeQueryVi: 'hướng dẫn tập wall sit ngồi dựa tường đúng kỹ thuật',
+    defaultVideoId: 'gn1GW7dBoog',
+    videoTitle: 'VIGEO — How to do Wall Sits (Beginner-Friendly)',
+    benefit:
+      'Giữ chân nhẹ nhàng nhưng đủ kích thích cơ đùi lớn — cơ lớn tiêu tốn nhiều năng lượng, hỗ trợ tăng trao đổi chất mà không ồn ào.',
+    breathingCue: 'Thở sâu và đều, không nín thở; dừng sớm nếu đau khớp gối.',
   }),
 
   slowMountainClimber: (sets = 3, holdSeconds = 40): ExerciseItem => ({
@@ -577,6 +680,11 @@ const EX = {
     poseKey: 'slow-climber',
     youtubeQueryEn: 'slow mountain climbers with pause core burn no noise',
     youtubeQueryVi: 'bài tập leo núi chậm dừng giữ siết bụng dưới không ồn',
+    defaultVideoId: '24gpL7t4iPY',
+    videoTitle: 'Leap Fitness — How to Do: SLOW MOUNTAIN CLIMBER',
+    benefit:
+      'Phiên bản chậm có dừng tạo thời gian căng cơ dài gấp nhiều lần chạy nhanh, đánh vào bụng dưới mà không gây tiếng động ồn ào.',
+    breathingCue: 'Thở ra mạnh khi kéo gối, hít vào khi trả chân về.',
   }),
 
   midRangePushup: (sets = 3, holdSeconds = 30): ExerciseItem => ({
@@ -605,6 +713,11 @@ const EX = {
     poseKey: 'mid-pushup',
     youtubeQueryEn: '90 degree mid range push up isometric hold upper body',
     youtubeQueryVi: 'hướng dẫn giữ chống đẩy góc 90 độ siết ngực tay sau',
+    defaultVideoId: 'KHKJ-JOx89Y',
+    videoTitle: 'NoLimitSquad — Push-Up Isometric Hold for Chest and Triceps Strength',
+    benefit:
+      'Vùng giữa chuyển động tạo lực xoắn cực đại cho ngực – tay sau, bổ sung cho vị trí đáy của ngày Ngực – Lưng.',
+    breathingCue: 'Thở đều, giữ bụng siết chặt; cảm nhận ngực và tay sau rung căng.',
   }),
 
   bicepTricepSuperset: (sets = 3, holdSeconds = 20): ExerciseItem => ({
@@ -634,6 +747,11 @@ const EX = {
     poseKey: 'bicep-tricep-superset',
     youtubeQueryEn: 'isometric self resisted bicep tricep superset no weights',
     youtubeQueryVi: 'bài tập tự kháng lực bắp tay trước và tay sau không tạ',
+    defaultVideoId: 'KiHAYbOyre0',
+    videoTitle: 'sportsinjuryclinic.net — Arm and elbow exercises: Isometric triceps',
+    benefit:
+      'Bơm căng cả mặt trước và sau cánh tay trong một hiệp, cho cánh tay săn chắc và đầy hơn mà không cần bất kỳ dụng cụ nào.',
+    breathingCue: 'Thở ra ngắn ở nửa sau mỗi pha, giữ thân người bất động.',
   }),
 
   reversePlank: (sets = 3, holdSeconds = 30): ExerciseItem => ({
@@ -662,6 +780,11 @@ const EX = {
     poseKey: 'reverse-plank',
     youtubeQueryEn: 'reverse plank hold proper form posterior chain',
     youtubeQueryVi: 'hướng dẫn tập reverse plank ngược siết lưng vai sau mông',
+    defaultVideoId: 'PgezBeNqke0',
+    videoTitle: 'Hinge Health — How to Do a Reverse Plank (Physical Therapist Guide)',
+    benefit:
+      'Kéo giãn và tăng sức mạnh chuỗi sau (mông – lưng dưới – vai sau), cân bằng với các bài gập người phía trước và chống đau lưng.',
+    breathingCue: 'Thở đều, giữ hông cao và bụng cuộn nhẹ để bảo vệ lưng dưới.',
   }),
 
   legHoldFlutter: (sets = 3, holdSeconds = 35): ExerciseItem => ({
@@ -690,6 +813,110 @@ const EX = {
     poseKey: 'leg-flutter',
     youtubeQueryEn: 'flutter kicks slow pulse lower abs flat back',
     youtubeQueryVi: 'bài tập giữ chân 45 độ đá nhịp nhỏ siết bụng dưới',
+    defaultVideoId: 'tPmybsDX8ZY',
+    videoTitle: 'Benson Specialized Fitness — How To Do Flutter Kicks (The Right Way)',
+    benefit:
+      'Kết hợp giữ tĩnh và nhịp nhỏ giữ cơ bụng dưới dưới căng liên tục, tăng thời gian cơ chịu tải mà không cần bật nhảy.',
+    breathingCue: 'Thở đều, thở ra nhẹ mỗi nhịp đá chân; không nín thở.',
+  }),
+
+  kegelHold: (sets = 3, holdSeconds = 10): ExerciseItem => ({
+    id: 'kegel-hold',
+    nameVi: 'Giữ cơ sàn chậu (Kegel Hold)',
+    nameEn: 'Pelvic Floor Kegel Hold',
+    muscleGroup: 'Cơ sàn chậu (Pelvic Floor) & Cơ lõi sâu',
+    priority: 1,
+    priorityLabel: 'Ưu tiên 1 · Core kiểm soát & bền bỉ',
+    method: 'pelvic',
+    holdSeconds,
+    sets,
+    restSeconds: 15,
+    hackCue:
+      'Tưởng tượng đang nín tiểu + nín trung tiện cùng lúc rồi kéo điểm đó lên rốn — chỉ cơ sàn chậu co, mông – đùi – bụng phải mềm.',
+    mistakes: [
+      'Siết cả mông, đùi hoặc hóp bụng gồng cứng thay vì chỉ cô lập cơ sàn chậu.',
+      'Tập bằng cách ngắt dòng tiểu giữa chừng — chỉ dùng để nhận biết cơ, không tập kiểu đó.',
+    ],
+    steps: [
+      'Nằm ngửa co gối hoặc ngồi thẳng lưng, thả lỏng mông và đùi.',
+      'Thở ra nhẹ, co cơ sàn chậu như nín tiểu và kéo nhẹ lên phía rốn.',
+      'Giữ co 10 giây trong khi vẫn thở đều — không nín thở, không siết mông.',
+      'Thả lỏng hoàn toàn 10 giây trước hiệp sau; nếu thấy mỏi thì giảm còn 5 giây.',
+    ],
+    poseKey: 'kegel-hold',
+    youtubeQueryEn: 'kegel exercises for men pelvic floor proper technique',
+    youtubeQueryVi: 'bài tập kegel cho nam cơ sàn chậu đúng cách',
+    defaultVideoId: 'XWpRg0mgsTI',
+    videoTitle: 'Man Flow Yoga — Kegel Exercises For MEN to Last Longer in Bed (Beginners Tutorial)',
+    benefit:
+      'Tăng sức bền và khả năng kiểm soát phản xạ cơ sàn chậu — nền tảng giúp giữ lâu hơn và trì hoãn cảm giác kích thích.',
+    breathingCue: 'Thở đều bằng bụng trong lúc co; khi thả lỏng hít sâu để cơ sàn chậu giãn hết.',
+  }),
+
+  reverseKegel: (sets = 2, holdSeconds = 20): ExerciseItem => ({
+    id: 'reverse-kegel-breathing',
+    nameVi: 'Thả lỏng cơ sàn chậu & Thở 4-6',
+    nameEn: 'Reverse Kegel & 4-6 Pelvic Breathing',
+    muscleGroup: 'Cơ sàn chậu & Cơ hoành (Diaphragm)',
+    priority: 1,
+    priorityLabel: 'Ưu tiên 1 · Core kiểm soát & bền bỉ',
+    method: 'pelvic',
+    holdSeconds,
+    sets,
+    restSeconds: 10,
+    hackCue:
+      'Hít 4 giây phình bụng dưới, thở 6 giây như thổi nến ngoài môi và chủ động đẩy nhẹ cơ sàn chậu xuống (như lúc bắt đầu đi tiểu) — không rặn mạnh.',
+    mistakes: [
+      'Rặn mạnh xuống như khi đi nặng gây tăng áp lực vùng chậu.',
+      'Chỉ tập Kegel mà không thả lỏng khiến cơ sàn chậu căng cứng, khó kiểm soát hơn.',
+    ],
+    steps: [
+      'Nằm ngửa co gối hoặc ngồi thoải mái, đặt một tay lên bụng dưới.',
+      'Hít mũi chậm 4 giây, để bụng dưới phồng lên và cơ sàn chậu giãn nhẹ.',
+      'Thở miệng chậm 6 giây, môi chúm như thổi nến, cảm giác cơ sàn chậu hạ xuống nhẹ nhàng.',
+      'Lặp lại nhịp 4-6 liên tục trong suốt thời gian giữ, thả lỏng vai và hàm.',
+    ],
+    poseKey: 'reverse-kegel',
+    youtubeQueryEn: 'reverse kegel breathing exercise pelvic floor relaxation',
+    youtubeQueryVi: 'bài tập thả lỏng cơ sàn chậu reverse kegel thở bụng',
+    defaultVideoId: 'AMlSMBeMkVk',
+    videoTitle: 'Mississauga Pelvic Health — Pelvic Floor Relaxation: Reverse Kegels',
+    benefit:
+      'Giữ cơ sàn chậu linh hoạt (co được – thả được) và hạ hệ thần kinh giao cảm — giúp kiểm soát hơi thở và giảm căng thẳng khi cần trì hoãn.',
+    breathingCue: 'Hít mũi 4 giây – thở miệng 6 giây, bụng dưới phồng xẹp tự nhiên.',
+  }),
+
+  gluteBridgeHold: (sets = 3, holdSeconds = 25): ExerciseItem => ({
+    id: 'glute-bridge-hold',
+    nameVi: 'Cầu mông tĩnh (Glute Bridge Hold)',
+    nameEn: 'Glute Bridge Isometric Hold',
+    muscleGroup: 'Mông (Glutes), Gân khoeo & Cơ lõi ổn định',
+    priority: 1,
+    priorityLabel: 'Ưu tiên 1 · Core kiểm soát & bền bỉ',
+    method: 'yielding',
+    holdSeconds,
+    sets,
+    restSeconds: 25,
+    hackCue:
+      'Siết mông như kẹp quả bóng rồi đẩy hông lên đến khi vai – hông – gối thẳng hàng, giữ bụng dưới cuộn nhẹ và không ưỡn lưng.',
+    mistakes: [
+      'Đẩy hông quá cao làm ưỡn thắt lưng dưới — dừng ở đường thẳng vai – hông – gối.',
+      'Dồn lực vào mũi chân làm căng đùi trước thay vì siết mông; dồn trọng lượng qua gót chân.',
+    ],
+    steps: [
+      'Nằm ngửa co gối, bàn chân đặt phẳng cách mông khoảng một bàn chân, hai tay dọc thân.',
+      'Siết mông và đẩy gót chân xuống sàn, nâng hông lên đến khi vai – hông – gối thẳng hàng.',
+      'Cuộn nhẹ xương chậu ra sau (ép bụng dưới), thở đều và giữ yên 25 giây.',
+      'Hạ hông chậm về sàn, thả lỏng trước hiệp kế tiếp.',
+    ],
+    poseKey: 'glute-bridge',
+    youtubeQueryEn: 'glute bridge hold isometric proper form',
+    youtubeQueryVi: 'bài tập cầu mông glute bridge đúng kỹ thuật',
+    defaultVideoId: 'OUgsJ8-Vi0E',
+    videoTitle: 'Airrosti Rehab Centers — How to Perform the Perfect Glute Bridge',
+    benefit:
+      'Khóa chuỗi sau (mông – gân khoeo – cơ lõi) giúp ổn định khung chậu, hỗ trợ sức bền và khả năng kiểm soát vùng hông khi giữ lâu.',
+    breathingCue: 'Thở ra khi nâng hông, giữ nhịp thở bụng đều trong lúc gồng.',
   }),
 
   fullBodyStretch: (sets = 3, holdSeconds = 45): ExerciseItem => ({
@@ -717,8 +944,34 @@ const EX = {
     poseKey: 'full-stretch',
     youtubeQueryEn: 'full body static stretching routine recovery calisthenics',
     youtubeQueryVi: 'bài tập giãn cơ toàn thân phục hồi sau tập tại nhà',
+    defaultVideoId: 'avgWyexgGFc',
+    videoTitle: 'Tone and Tighten — Full Body Stretch For Tight Muscles, Recovery & Mobility',
+    benefit:
+      'Giảm căng cơ sau 6 ngày gồng tĩnh, tăng biên độ vận động và giúp cơ hồi phục nhanh hơn cho tuần tiếp theo.',
+    breathingCue: 'Mỗi tư thế thở ra dài 5–6 giây, thả lỏng hàm và vai.',
   }),
 };
+
+const session = (
+  type: 'morning' | 'evening',
+  title: string,
+  durationLabel: string,
+  focusTag: string,
+  summary: string,
+  exercises: ExerciseItem[],
+  optionalRest = false
+) => ({
+  type,
+  title,
+  timeWindow: type === 'morning' ? '06:00 – 08:00' : '18:00 – 20:00',
+  durationLabel,
+  focusTag,
+  summary,
+  warmup: type === 'morning' ? MORNING_WARMUP : EVENING_WARMUP,
+  cooldown: type === 'morning' ? MORNING_COOLDOWN : EVENING_COOLDOWN,
+  exercises,
+  optionalRest,
+});
 
 export const WEEKLY_SCHEDULE: DayPlan[] = [
   {
@@ -726,260 +979,249 @@ export const WEEKLY_SCHEDULE: DayPlan[] = [
     dayName: 'Thứ 2',
     shortName: 'T2',
     theme: 'Khởi động tuần: Ngực · Lưng · Bắp tay · Bụng phẳng',
-    morning: {
-      type: 'morning',
-      title: 'Ca Sáng — Bụng Phẳng & Cân Mặt',
-      timeWindow: '06:00 – 08:00',
-      durationLabel: '16 phút',
-      focusTag: 'Tập bụng đói · Nhịp chuẩn',
-      summary:
-        'Kích hoạt cơ ngang bụng lúc dạ dày rỗng, siết tĩnh RKC đốt EPOC và cân chỉnh trục cổ – hàm đầu tuần.',
-      exercises: [
+    morning: session(
+      'morning',
+      'Ca Sáng — Bụng Phẳng & Cân Mặt',
+      '17 phút',
+      'Tập bụng đói · Nhịp chuẩn',
+      'Kích hoạt cơ ngang bụng lúc dạ dày rỗng, siết tĩnh RKC đốt EPOC và cân chỉnh trục cổ – hàm đầu tuần.',
+      [
         EX.stomachVacuum(4, 25),
         EX.rkcPlank(3, 25),
         EX.legHold45(3, 30),
         EX.facialMorningCombo(),
-      ],
-    },
-    evening: {
-      type: 'evening',
-      title: 'Ca Tối — Ngực, Lưng, Bắp Tay & Bụng',
-      timeWindow: '18:00 – 20:00',
-      durationLabel: '28 phút',
-      focusTag: 'Thân trên dày nét · Tự kháng lực',
-      summary:
-        'Kết hợp giữ tĩnh sát sàn chịu tải cho ngực, tự kháng lực ép ngực & bắp tay 100% cùng khóa lõi Hollow Body.',
-      exercises: [
+      ]
+    ),
+    evening: session(
+      'evening',
+      'Ca Tối — Ngực, Lưng, Bắp Tay & Bụng',
+      '23 phút',
+      'Thân trên dày nét · Tự kháng lực',
+      'Kết hợp giữ tĩnh sát sàn chịu tải cho ngực, tự kháng lực ép ngực & bắp tay 100% cùng khóa lõi Hollow Body và khối Core Kiểm Soát.',
+      [
         EX.bottomPushup(4, 20),
         EX.prayerPress(3, 20),
         EX.supineElbowPress(4, 25),
         EX.selfResistedBicep(3, 15),
         EX.hollowBody(3, 30),
-      ],
-    },
+        EX.kegelHold(3, 10),
+        EX.reverseKegel(2, 20),
+      ]
+    ),
   },
   {
     dayId: 2,
     dayName: 'Thứ 3',
     shortName: 'T3',
-    theme: 'Vai · Lưng giữa · Bắp tay · Bụng 6 múi · Chân nhẹ',
-    morning: {
-      type: 'morning',
-      title: 'Ca Sáng — Bụng Phẳng & Cân Mặt',
-      timeWindow: '06:00 – 08:00',
-      durationLabel: '17 phút',
-      focusTag: 'Tập bụng đói · Tăng cường cơ lõi',
-      summary:
-        'Tăng thêm 5 giây giữ bụng chân không và bụng dưới để tối ưu hiệu quả thu gọn vòng eo.',
-      exercises: [
+    theme: 'Vai · Lưng giữa · Bắp tay · Bụng 6 múi · Core kiểm soát · Chân nhẹ',
+    morning: session(
+      'morning',
+      'Ca Sáng — Bụng Phẳng & Cân Mặt',
+      '17 phút',
+      'Tập bụng đói · Tăng cường cơ lõi',
+      'Tăng thêm 5 giây giữ bụng chân không và bụng dưới để tối ưu hiệu quả thu gọn vòng eo.',
+      [
         EX.stomachVacuum(4, 25),
         EX.rkcPlank(3, 25),
         EX.legHold45(3, 30),
         EX.facialMorningCombo(),
-      ],
-    },
-    evening: {
-      type: 'evening',
-      title: 'Ca Tối — Vai, Lưng Giữa, 6 Múi & Chân Nhẹ',
-      timeWindow: '18:00 – 20:00',
-      durationLabel: '32 phút',
-      focusTag: 'Khung vai rộng · Cân bằng chân',
-      summary:
-        'Đổ người siết vai trước, giữ chữ V ngược, kích hoạt lưng giữa Y-T-W, tự kháng lực kiểu búa và Wall Sit nhẹ.',
-      exercises: [
+      ]
+    ),
+    evening: session(
+      'evening',
+      'Ca Tối — Vai, Lưng Giữa, 6 Múi & Core Kiểm Soát',
+      '27 phút',
+      'Khung vai rộng · Cân bằng chân',
+      'Đổ người siết vai trước, giữ chữ V ngược, kích hoạt lưng giữa Y-T-W, tự kháng lực kiểu búa, V-Sit và khối cầu mông – Kegel.',
+      [
         EX.pseudoPlancheLean(4, 25),
         EX.pikeHold(3, 25),
         EX.proneYtw(3, 30),
         EX.selfResistedHammer(3, 15),
         EX.vSitHold(3, 25),
+        EX.gluteBridgeHold(3, 25),
+        EX.kegelHold(3, 10),
         EX.wallSit(2, 45),
-      ],
-    },
+      ]
+    ),
   },
   {
     dayId: 3,
     dayName: 'Thứ 4',
     shortName: 'T4',
-    theme: 'Đốt mỡ bụng chuyên sâu · Full Upper Body Burn · Mặt',
-    morning: {
-      type: 'morning',
-      title: 'Ca Sáng — Bụng Phẳng & Cân Mặt',
-      timeWindow: '06:00 – 08:00',
-      durationLabel: '18 phút',
-      focusTag: 'Tập bụng đói · Tăng độ khó giữa tuần',
-      summary:
-        'Đẩy nhịp độ RKC Plank lên 30 giây kết hợp giữ chân 45 độ siết kiệt vùng bụng dưới.',
-      exercises: [
+    theme: 'Đốt mỡ bụng chuyên sâu · Full Upper Body Burn · Core kiểm soát · Mặt',
+    morning: session(
+      'morning',
+      'Ca Sáng — Bụng Phẳng & Cân Mặt',
+      '18 phút',
+      'Tập bụng đói · Tăng độ khó giữa tuần',
+      'Đẩy nhịp độ RKC Plank lên 30 giây kết hợp giữ chân 45 độ siết kiệt vùng bụng dưới.',
+      [
         EX.stomachVacuum(4, 30, 'Tăng cường'),
         EX.rkcPlank(3, 30),
         EX.legHold45(3, 35),
         EX.facialMorningCombo(),
-      ],
-    },
-    evening: {
-      type: 'evening',
-      title: 'Ca Tối — Đốt Mỡ Bụng, Full Thân Trên & Nhả Hàm',
-      timeWindow: '18:00 – 20:00',
-      durationLabel: '33 phút',
-      focusTag: 'EPOC cực đại · Thả lỏng TMJ',
-      summary:
-        'Leo núi chậm dừng 3s đốt mỡ không tiếng động, superset tự kháng lực bắp tay trước-sau và xả căng khớp hàm buổi tối.',
-      exercises: [
+      ]
+    ),
+    evening: session(
+      'evening',
+      'Ca Tối — Đốt Mỡ Bụng, Full Thân Trên, Core Kiểm Soát & Nhả Hàm',
+      '29 phút',
+      'EPOC cực đại · Thả lỏng TMJ',
+      'Leo núi chậm dừng 3s đốt mỡ không tiếng động, superset tự kháng lực, khối Kegel – Reverse Kegel – Cầu mông và xả căng khớp hàm buổi tối.',
+      [
         EX.slowMountainClimber(3, 40),
         EX.midRangePushup(3, 30),
         EX.bicepTricepSuperset(3, 20),
         EX.reversePlank(3, 30),
         EX.legHoldFlutter(3, 35),
+        EX.kegelHold(3, 10),
+        EX.reverseKegel(2, 20),
+        EX.gluteBridgeHold(3, 25),
         EX.facialEveningTmj(),
-      ],
-    },
+      ]
+    ),
   },
   {
     dayId: 4,
     dayName: 'Thứ 5',
     shortName: 'T5',
     theme: 'Tái kích hoạt: Ngực · Lưng · Bắp tay · Bụng sâu',
-    morning: {
-      type: 'morning',
-      title: 'Ca Sáng — Bụng Phẳng & Cân Mặt',
-      timeWindow: '06:00 – 08:00',
-      durationLabel: '16 phút',
-      focusTag: 'Tập bụng đói · Nhịp ổn định',
-      summary:
-        'Duy trì sự kỷ luật cơ lõi sâu và làm mềm cơ cổ SCM + cơ cắn trước giờ làm việc.',
-      exercises: [
+    morning: session(
+      'morning',
+      'Ca Sáng — Bụng Phẳng & Cân Mặt',
+      '17 phút',
+      'Tập bụng đói · Nhịp ổn định',
+      'Duy trì sự kỷ luật cơ lõi sâu và làm mềm cơ cổ SCM + cơ cắn trước giờ làm việc.',
+      [
         EX.stomachVacuum(4, 25),
         EX.rkcPlank(3, 25),
         EX.legHold45(3, 30),
         EX.facialMorningCombo(),
-      ],
-    },
-    evening: {
-      type: 'evening',
-      title: 'Ca Tối — Ngực, Lưng, Bắp Tay & Bụng (Tăng Tải)',
-      timeWindow: '18:00 – 20:00',
-      durationLabel: '30 phút',
-      focusTag: 'Tăng 10s chống đẩy sát sàn',
-      summary:
-        'Lặp lại nhóm cơ thân trên chính với thời gian giữ chống đẩy sát sàn đẩy lên 30 giây để ép sợi cơ dày hơn.',
-      exercises: [
+      ]
+    ),
+    evening: session(
+      'evening',
+      'Ca Tối — Ngực, Lưng, Bắp Tay & Bụng (Tăng Tải)',
+      '24 phút',
+      'Tăng 10s chống đẩy sát sàn',
+      'Lặp lại nhóm cơ thân trên chính với thời gian giữ chống đẩy sát sàn đẩy lên 30 giây để ép sợi cơ dày hơn, kèm Kegel – thở 4-6.',
+      [
         EX.bottomPushup(4, 30),
         EX.prayerPress(3, 20),
         EX.supineElbowPress(4, 25),
         EX.selfResistedBicep(3, 15),
         EX.hollowBody(3, 30),
-      ],
-    },
+        EX.kegelHold(3, 10),
+        EX.reverseKegel(2, 20),
+      ]
+    ),
   },
   {
     dayId: 5,
     dayName: 'Thứ 6',
     shortName: 'T6',
-    theme: 'Vai · Lưng giữa · Bắp tay · 6 múi · Chân nhẹ',
-    morning: {
-      type: 'morning',
-      title: 'Ca Sáng — Bụng Phẳng & Cân Mặt',
-      timeWindow: '06:00 – 08:00',
-      durationLabel: '18 phút',
-      focusTag: 'Tập bụng đói · Siết sâu cuối tuần',
-      summary:
-        'Rút sâu thành bụng kết hợp RKC Plank 30 giây giúp giữ dáng eo gọn xuyên suốt ngày thứ 6.',
-      exercises: [
+    theme: 'Vai · Lưng giữa · Bắp tay · 6 múi · Core kiểm soát · Chân nhẹ',
+    morning: session(
+      'morning',
+      'Ca Sáng — Bụng Phẳng & Cân Mặt',
+      '18 phút',
+      'Tập bụng đói · Siết sâu cuối tuần',
+      'Rút sâu thành bụng kết hợp RKC Plank 30 giây giúp giữ dáng eo gọn xuyên suốt ngày thứ 6.',
+      [
         EX.stomachVacuum(4, 30, 'Siết sâu'),
         EX.rkcPlank(3, 30),
         EX.legHold45(3, 30),
         EX.facialMorningCombo(),
-      ],
-    },
-    evening: {
-      type: 'evening',
-      title: 'Ca Tối — Vai, Lưng Giữa, 6 Múi & Chân Nhẹ',
-      timeWindow: '18:00 – 20:00',
-      durationLabel: '32 phút',
-      focusTag: 'Cắt nét vai & cơ bụng chữ V',
-      summary:
-        'Hoàn thiện vòng thứ hai của chuỗi Vai – Lưng – Hammer Hold – V-Sit và Wall Sit cân bằng trao đổi chất.',
-      exercises: [
+      ]
+    ),
+    evening: session(
+      'evening',
+      'Ca Tối — Vai, Lưng Giữa, 6 Múi & Core Kiểm Soát',
+      '27 phút',
+      'Cắt nét vai & cơ bụng chữ V',
+      'Hoàn thiện vòng thứ hai của chuỗi Vai – Lưng – Hammer Hold – V-Sit, cầu mông – Kegel và Wall Sit cân bằng trao đổi chất.',
+      [
         EX.pseudoPlancheLean(4, 25),
         EX.pikeHold(3, 25),
         EX.proneYtw(3, 30),
         EX.selfResistedHammer(3, 15),
         EX.vSitHold(3, 25),
+        EX.gluteBridgeHold(3, 25),
+        EX.kegelHold(3, 10),
         EX.wallSit(2, 45),
-      ],
-    },
+      ]
+    ),
   },
   {
     dayId: 6,
     dayName: 'Thứ 7',
     shortName: 'T7',
-    theme: 'Đốt mỡ bụng chuyên sâu · Full Upper Body Burn · Mặt',
-    morning: {
-      type: 'morning',
-      title: 'Ca Sáng — Bụng Phẳng & Cân Mặt',
-      timeWindow: '06:00 – 08:00',
-      durationLabel: '18 phút',
-      focusTag: 'Tập bụng đói · Cường độ cao',
-      summary:
-        'Đốt calo đầu ngày cuối tuần với combo Vacuum sâu + RKC + giữ chân 45 độ 35 giây.',
-      exercises: [
+    theme: 'Đốt mỡ bụng chuyên sâu · Full Upper Body Burn · Core kiểm soát · Mặt',
+    morning: session(
+      'morning',
+      'Ca Sáng — Bụng Phẳng & Cân Mặt',
+      '18 phút',
+      'Tập bụng đói · Cường độ cao',
+      'Đốt calo đầu ngày cuối tuần với combo Vacuum sâu + RKC + giữ chân 45 độ 35 giây.',
+      [
         EX.stomachVacuum(4, 30, 'Cuối tuần'),
         EX.rkcPlank(3, 30),
         EX.legHold45(3, 35),
         EX.facialMorningCombo(),
-      ],
-    },
-    evening: {
-      type: 'evening',
-      title: 'Ca Tối — Đốt Mỡ Bụng, Full Thân Trên & Nhả Hàm',
-      timeWindow: '18:00 – 20:00',
-      durationLabel: '34 phút',
-      focusTag: 'Tổng lực thân trên · Thả lỏng TMJ',
-      summary:
-        'Buổi tổng đốt mỡ bụng và siết nét toàn bộ thân trên kết thúc bằng 3 phút thả lỏng khớp hàm TMJ.',
-      exercises: [
+      ]
+    ),
+    evening: session(
+      'evening',
+      'Ca Tối — Đốt Mỡ Bụng, Full Thân Trên, Core Kiểm Soát & Nhả Hàm',
+      '29 phút',
+      'Tổng lực thân trên · Thả lỏng TMJ',
+      'Buổi tổng đốt mỡ bụng và siết nét toàn bộ thân trên, khối core kiểm soát đầy đủ, kết thúc bằng 3 phút thả lỏng khớp hàm TMJ.',
+      [
         EX.slowMountainClimber(3, 40),
         EX.midRangePushup(3, 30),
         EX.bicepTricepSuperset(3, 20),
         EX.reversePlank(3, 30),
         EX.legHoldFlutter(3, 35),
+        EX.kegelHold(3, 10),
+        EX.reverseKegel(2, 20),
+        EX.gluteBridgeHold(3, 25),
         EX.facialEveningTmj(),
-      ],
-    },
+      ]
+    ),
   },
   {
     dayId: 7,
     dayName: 'Chủ Nhật',
     shortName: 'CN',
-    theme: 'Phục hồi · Siết nét · Kiểm tra kỷ lục cá nhân',
-    morning: {
-      type: 'morning',
-      title: 'Ca Sáng — Vacuum Sâu & Lệch Mặt Chuyên Sâu',
-      timeWindow: '06:00 – 08:00',
-      durationLabel: '17 phút',
-      focusTag: 'Phục hồi chủ động · Chỉnh trục mặt',
-      summary:
-        'Tập trung hóp bụng chân không sâu kết hợp bài cân bằng lệch mặt chuyên sâu 5 phút và giữ chân nhẹ.',
-      exercises: [
+    theme: 'Phục hồi chủ động · Siết nét · Kiểm tra kỷ lục cá nhân',
+    morning: session(
+      'morning',
+      'Ca Sáng — Vacuum Sâu & Lệch Mặt Chuyên Sâu',
+      '14 phút',
+      'Phục hồi chủ động · Chỉnh trục mặt',
+      'Tập trung hóp bụng chân không sâu kết hợp bài cân bằng lệch mặt chuyên sâu và giữ chân nhẹ để phục hồi.',
+      [
         EX.stomachVacuum(4, 30, 'Chuyên sâu'),
         EX.legHold45(2, 30),
         EX.facialDeepCombo(),
-      ],
-    },
-    evening: {
-      type: 'evening',
-      title: 'Ca Tối — Giãn Cơ Toàn Thân & RKC Max Hold Test',
-      timeWindow: '18:00 – 20:00',
-      durationLabel: '22 phút',
-      focusTag: 'Kiểm tra kỷ lục · Tái tạo cơ',
-      summary:
-        'Thử thách phá kỷ lục cá nhân RKC Plank Max Hold, giãn cơ giải nén toàn thân và xả căng khớp hàm sẵn sàng cho tuần mới.',
-      exercises: [
+      ]
+    ),
+    evening: session(
+      'evening',
+      'Ca Tối — Giãn Cơ Toàn Thân & RKC Max Hold Test',
+      '19 phút',
+      'Kiểm tra kỷ lục · Tái tạo cơ',
+      'Thử thách phá kỷ lục cá nhân RKC Plank Max Hold, giãn cơ giải nén toàn thân, Kegel nhẹ và xả căng khớp hàm sẵn sàng cho tuần mới. Đây là buổi phục hồi chủ động — có thể nghỉ hoàn toàn nếu cơ thể mệt.',
+      [
         EX.rkcPlank(2, 45, true),
         EX.stomachVacuum(3, 30, 'Siết nét tối'),
+        EX.kegelHold(2, 10),
+        EX.reverseKegel(2, 20),
         EX.fullBodyStretch(3, 45),
         EX.facialEveningTmj(),
       ],
-    },
+      true
+    ),
   },
 ];

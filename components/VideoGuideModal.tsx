@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   ExternalLink,
@@ -9,11 +9,13 @@ import {
   CheckCircle2,
   AlertCircle,
   Play,
+  Youtube,
 } from 'lucide-react';
 import type { ExerciseItem } from '@/lib/types';
 import {
   buildYoutubeEmbedUrl,
   buildYoutubeSearchUrl,
+  buildYoutubeWatchUrl,
   extractYoutubeVideoId,
 } from '@/lib/youtube';
 
@@ -35,14 +37,62 @@ export function VideoGuideModal({
   const [urlInput, setUrlInput] = useState(savedCustomUrl);
   const [errorMsg, setErrorMsg] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Focus management, Escape-to-close, focus trap and body scroll lock.
+  useEffect(() => {
+    if (!exercise) return;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const container = dialogRef.current;
+      if (!container) return;
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select, textarea, iframe, [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null || el.tagName === 'IFRAME');
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !container.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !container.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus?.();
+    };
+  }, [exercise, onClose]);
 
   if (!exercise) return null;
 
-  const activeVideoId =
-    extractYoutubeVideoId(savedCustomUrl) ??
-    (exercise.defaultVideoId ? extractYoutubeVideoId(exercise.defaultVideoId) : null);
-
+  const customVideoId = extractYoutubeVideoId(savedCustomUrl);
+  const presetVideoId = exercise.defaultVideoId
+    ? extractYoutubeVideoId(exercise.defaultVideoId)
+    : null;
+  const activeVideoId = customVideoId ?? presetVideoId;
+  const usingCustomVideo = Boolean(customVideoId);
   const embedUrl = activeVideoId ? buildYoutubeEmbedUrl(activeVideoId) : null;
+  const watchUrl = activeVideoId ? buildYoutubeWatchUrl(activeVideoId) : null;
   const searchEnUrl = buildYoutubeSearchUrl(exercise.youtubeQueryEn);
   const searchViUrl = buildYoutubeSearchUrl(exercise.youtubeQueryVi);
 
@@ -78,14 +128,21 @@ export function VideoGuideModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="video-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#111827] border border-[#1F2937] shadow-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#111827] border border-[#1F2937] shadow-2xl focus:outline-none"
+      >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#1F2937]">
+        <div className="sticky top-0 z-10 bg-[#111827]/95 backdrop-blur border-b border-[#1F2937] flex items-start justify-between gap-4 px-5 py-4">
           <div className="min-w-0">
             <h2
               id="video-modal-title"
@@ -98,16 +155,17 @@ export function VideoGuideModal({
             </p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Đóng hướng dẫn video"
-            className="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors shrink-0"
+            className="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
           {/* Embedded YouTube Player or Clean Empty Guide */}
           {embedUrl ? (
             <div className="space-y-2">
@@ -115,24 +173,51 @@ export function VideoGuideModal({
                 <iframe
                   src={embedUrl}
                   title={`Video hướng dẫn ${exercise.nameVi}`}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  className="absolute inset-0 w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
                   referrerPolicy="strict-origin-when-cross-origin"
                 />
               </div>
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="text-emerald-400 font-medium">
-                  Đang phát video đã ghim (ID: {activeVideoId})
-                </span>
-                <button
-                  type="button"
-                  onClick={handleRemove}
-                  className="inline-flex items-center gap-1.5 text-slate-400 hover:text-rose-400 transition-colors py-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Gỡ video đã ghim</span>
-                </button>
+              <div className="flex flex-col gap-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span
+                    className={`font-medium ${
+                      usingCustomVideo ? 'text-amber-300' : 'text-emerald-400'
+                    }`}
+                  >
+                    {usingCustomVideo
+                      ? 'Đang phát video bạn đã ghim'
+                      : 'Video hướng dẫn đã chọn sẵn cho bạn'}
+                  </span>
+                  {usingCustomVideo ? (
+                    <button
+                      type="button"
+                      onClick={handleRemove}
+                      className="inline-flex items-center gap-1.5 text-slate-400 hover:text-rose-400 transition-colors py-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Gỡ video đã ghim (về video mặc định)</span>
+                    </button>
+                  ) : null}
+                </div>
+                {!usingCustomVideo && exercise.videoTitle && (
+                  <p className="text-slate-400 leading-relaxed">
+                    Nguồn: {exercise.videoTitle}
+                  </p>
+                )}
+                {watchUrl && (
+                  <a
+                    href={watchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-300 underline underline-offset-2 py-0.5 w-fit"
+                  >
+                    <Youtube className="w-3.5 h-3.5" />
+                    <span>Mở trực tiếp trên YouTube</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
             </div>
           ) : (
@@ -141,24 +226,26 @@ export function VideoGuideModal({
                 <Play className="w-5 h-5" />
               </div>
               <p className="text-sm font-medium text-slate-200">
-                Chưa ghim video YouTube cho động tác này
+                Chưa có video cho động tác này
               </p>
               <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-                Chọn một trong hai nút tìm kiếm chuẩn kỹ thuật bên dưới, sau đó dán link video bạn thấy dễ hiểu nhất để phát trực tiếp ngay trong ứng dụng.
+                Chọn một trong hai nút tìm kiếm chuẩn kỹ thuật bên dưới, sau đó
+                dán link video bạn thấy dễ hiểu nhất để phát trực tiếp ngay
+                trong ứng dụng.
               </p>
             </div>
           )}
 
           {/* Quick YouTube Search Links (Zero Dead Links) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <a
               href={searchEnUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm font-medium transition-colors"
+              className="min-h-[44px] flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs sm:text-sm font-medium transition-colors"
             >
               <span className="truncate">
-                Tìm video hướng dẫn (Tiếng Anh - chuẩn kỹ thuật)
+                Tìm video khác (Tiếng Anh – chuẩn kỹ thuật)
               </span>
               <ExternalLink className="w-4 h-4 shrink-0" />
             </a>
@@ -166,7 +253,7 @@ export function VideoGuideModal({
               href={searchViUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-[#1F2937] text-slate-200 text-sm font-medium transition-colors"
+              className="min-h-[44px] flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-[#1F2937] text-slate-200 text-xs sm:text-sm font-medium transition-colors"
             >
               <span className="truncate">Tìm video (Tiếng Việt)</span>
               <ExternalLink className="w-4 h-4 shrink-0" />
@@ -190,6 +277,7 @@ export function VideoGuideModal({
                 <input
                   id="custom-youtube-url"
                   type="text"
+                  inputMode="url"
                   value={urlInput}
                   onChange={(e) => {
                     setUrlInput(e.target.value);
@@ -202,9 +290,9 @@ export function VideoGuideModal({
               </div>
               <button
                 type="submit"
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-semibold text-sm transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Lưu video
+                Lưu &amp; phát ngay
               </button>
             </div>
 
@@ -218,12 +306,12 @@ export function VideoGuideModal({
             {savedNotice && !errorMsg && (
               <p className="flex items-center gap-2 text-xs text-emerald-400">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Đã lưu vào bộ nhớ cục bộ và phát trực tiếp ngay trong ứng dụng.</span>
+                <span>Đã lưu vào bộ nhớ máy và phát trực tiếp ngay trong ứng dụng.</span>
               </p>
             )}
           </form>
 
-          {/* Compact Hack Cue & Mistakes reference inside video modal */}
+          {/* Compact Hack Cue reference inside video modal */}
           <div className="pt-4 border-t border-[#1F2937] space-y-2 text-xs">
             <p className="text-amber-400 font-semibold">Mẹo tà đạo:</p>
             <p className="text-slate-300 leading-relaxed">{exercise.hackCue}</p>
