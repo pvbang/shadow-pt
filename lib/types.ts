@@ -1,5 +1,7 @@
 export type DayId = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 1 = Thứ 2 ... 7 = Chủ Nhật
 export type SessionType = 'morning' | 'evening';
+/** 'single' = one merged evening session/day (default); 'split' = morning + evening. */
+export type ScheduleMode = 'single' | 'split';
 export type FacialTightSide = 'left' | 'right' | 'unknown';
 export type ExerciseMethod =
   | 'yielding'
@@ -66,6 +68,8 @@ export interface ExerciseItem {
   /** Unit used for per-side labels ("mỗi tay", "mỗi chân", "mỗi bên"). Defaults to 'bên'. */
   sideUnit?: 'tay' | 'chân' | 'bên';
   isFacial?: boolean;
+  /** Belongs to the daily face & posture block (kept together when merging sessions). */
+  facePostureBlock?: boolean;
   facialVariant?: 'morning' | 'evening' | 'deep' | 'temporalis';
   isMaxHold?: boolean;
   hackCue: string;
@@ -148,6 +152,8 @@ export interface CompletedSessionLog {
   isMakeup?: boolean;
   dayId: DayId;
   sessionType: SessionType;
+  /** Schedule mode active when completed; combined logs satisfy both slots in split mode. */
+  scheduleMode?: ScheduleMode;
   completedAt: string; // ISO string
   totalSeconds: number;
   overloadBonus: number;
@@ -157,6 +163,7 @@ export interface ShadowPtState {
   habitsByDate: Record<string, string[]>;
   completedSessions: CompletedSessionLog[];
   customYoutubeUrls: Record<string, string>; // exercise.id -> raw URL or videoId
+  scheduleMode: ScheduleMode;
   facialTightSide: FacialTightSide;
   overloadBonusSeconds: number; // 0, 5, 10, 15, 20, 25, 30
   bodyMetrics: BodyMetricEntry[];

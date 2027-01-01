@@ -4,6 +4,7 @@ import type {
   ExerciseItem,
   FacialTightSide,
   HabitDefinition,
+  ScheduleMode,
 } from './types';
 
 export const DAILY_HABITS: HabitDefinition[] = [
@@ -97,15 +98,35 @@ export const DAILY_HABITS: HabitDefinition[] = [
 
 /**
  * Daily habit checklist, adapting the chewing/sleep cues to the user's
- * heavier-chewing side while keeping stable habit IDs (existing ticks persist).
+ * heavier-chewing side and the morning water/vacuum habits to the chosen
+ * schedule mode while keeping stable habit IDs (existing ticks persist).
  */
 export function getDailyHabits(
-  tightSide: FacialTightSide = 'unknown'
+  tightSide: FacialTightSide = 'unknown',
+  scheduleMode: ScheduleMode = 'single'
 ): HabitDefinition[] {
-  if (tightSide === 'unknown') return DAILY_HABITS;
   const tight = tightSide === 'left' ? 'trái' : 'phải';
   const weak = tightSide === 'left' ? 'phải' : 'trái';
   return DAILY_HABITS.map((habit) => {
+    if (scheduleMode === 'single') {
+      if (habit.id === 'water_morning') {
+        return {
+          ...habit,
+          title: 'Uống 300ml nước ấm trước buổi tập tối',
+          detail:
+            'Uống trước buổi tối tổng hợp 15–30 phút để tỉnh táo và hỗ trợ tiêu hóa; cả ngày vẫn uống đủ 2–2,5 lít.',
+        };
+      }
+      if (habit.id === 'fasted_morning') {
+        return {
+          ...habit,
+          title: 'Tập bụng hơi rỗng trước buổi tối tổng hợp',
+          detail:
+            'Ăn bữa chiều nhẹ cách buổi tối 60–90 phút để hóp bụng chân không rút sâu hơn; nếu đói cồn cào, ăn nhẹ chuối hoặc sữa chua trước 30 phút.',
+        };
+      }
+    }
+    if (tightSide === 'unknown') return habit;
     if (habit.id === 'chew_both_sides') {
       return {
         ...habit,
@@ -275,6 +296,7 @@ const EX = {
     sets: 4,
     restSeconds: 10,
     isFacial: true,
+    facePostureBlock: true,
     facialVariant: 'morning',
     hackCue:
       'Giữ toàn bộ mặt lưỡi áp sát vòm miệng trên (không đẩy vào răng cửa), thả lỏng hoàn toàn khớp hàm khi giãn cổ và nhả cơ cắn; bên nhai nhiều được nhả lâu gấp đôi.',
@@ -312,6 +334,7 @@ const EX = {
     sets: 4,
     restSeconds: 5,
     isFacial: true,
+    facePostureBlock: true,
     facialVariant: 'temporalis',
     poseKey: 'temple-massage',
     hackCue:
@@ -345,6 +368,7 @@ const EX = {
     priority: 3,
     priorityLabel: 'Ưu tiên 3 · Cổ rùa & dáng đứng',
     method: 'facial',
+    facePostureBlock: true,
     holdSeconds: 20,
     sets: 3,
     restSeconds: 10,
@@ -380,6 +404,7 @@ const EX = {
     priority: 3,
     priorityLabel: 'Ưu tiên 3 · Dáng đứng & gù vai',
     method: 'dynamic',
+    facePostureBlock: true,
     holdSeconds: 35,
     sets: 2,
     restSeconds: 15,
@@ -416,6 +441,7 @@ const EX = {
     priority: 3,
     priorityLabel: 'Ưu tiên 3 · Mắt & mặt tươi tỉnh',
     method: 'facial',
+    facePostureBlock: true,
     holdSeconds: 25,
     sets: 2,
     restSeconds: 5,
@@ -451,6 +477,7 @@ const EX = {
     priority: 3,
     priorityLabel: 'Ưu tiên 3 · Mũi – miệng & đường hàm',
     method: 'facial',
+    facePostureBlock: true,
     holdSeconds: 30,
     sets: 2,
     restSeconds: 5,
@@ -490,6 +517,7 @@ const EX = {
     sets: 3,
     restSeconds: 10,
     isFacial: true,
+    facePostureBlock: true,
     facialVariant: 'evening',
     hackCue:
       'Để hàm trên và hàm dưới tách nhẹ 2mm (không cắn chặt răng), thở ra dài 6 giây để hệ thần kinh xả toàn bộ căng cơ hàm trước khi ngủ.',
@@ -526,6 +554,7 @@ const EX = {
     sets: 5,
     restSeconds: 10,
     isFacial: true,
+    facePostureBlock: true,
     facialVariant: 'deep',
     hackCue:
       'Soi gương giữ hai vai ngang bằng tuyệt đối khi tập — lệch vai, cổ rùa và lệch nhai là gốc rễ khiến khuôn mặt mất cân xứng.',

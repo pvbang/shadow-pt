@@ -4,6 +4,7 @@ import type {
   DayPlan,
   ExerciseItem,
   FacialTightSide,
+  ScheduleMode,
   SessionPlan,
   SessionType,
 } from './types';
@@ -23,13 +24,30 @@ export function upsertCompletedSession(
   incoming: CompletedSessionLog
 ): CompletedSessionLog[] {
   const effectiveDate = getEffectiveSessionDateKey(incoming);
-  const remaining = logs.filter(
-    (log) =>
-      !(
+  const incomingCombined = incoming.scheduleMode === 'single';
+
+  // A merged session already covers both slots; replaying a split slot must not
+  // erase the combined credit (and adds no new information).
+  if (
+    !incomingCombined &&
+    logs.some(
+      (log) =>
         getEffectiveSessionDateKey(log) === effectiveDate &&
-        log.sessionType === incoming.sessionType
-      )
-  );
+        log.scheduleMode === 'single'
+    )
+  ) {
+    return logs;
+  }
+
+  const remaining = logs.filter((log) => {
+    if (getEffectiveSessionDateKey(log) !== effectiveDate) return true;
+    // A combined log supersedes every split-slot log for that effective date.
+    if (incomingCombined) return false;
+    return !(
+      log.sessionType === incoming.sessionType &&
+      log.scheduleMode !== 'single'
+    );
+  });
   return [...remaining, incoming];
 }
 
@@ -59,6 +77,97 @@ export function getDayPlan(dayId: DayId): DayPlan {
   return WEEKLY_SCHEDULE.find((d) => d.dayId === dayId) ?? WEEKLY_SCHEDULE[0];
 }
 
+/** Session slots required by the selected schedule mode. */
+export function getScheduledSessionTypes(
+  scheduleMode: ScheduleMode = 'single'
+): SessionType[] {
+  return scheduleMode === 'single' ? ['evening'] : ['morning', 'evening'];
+}
+
+/** Display label: "Ca Sáng", "Ca Tối" or "Buổi tối tổng hợp" in single mode. */
+export function formatSessionLabel(
+  sessionType: SessionType,
+  scheduleMode: ScheduleMode = 'single'
+): string {
+  if (scheduleMode === 'single' && sessionType === 'evening') {
+    return 'Buổi tối tổng hợp';
+  }
+  return sessionType === 'morning' ? 'Ca Sáng' : 'Ca Tối';
+}
+
+function exerciseDoseVolume(ex: ExerciseItem): number {
+  return ex.holdSeconds * ex.sets * (ex.perSide ? 2 : 1);
+}
+
+/**
+ * Derives the single evening session from the canonical morning + evening plans:
+ * keeps every exercise once (duplicates use the higher-dose version) and orders
+ * evening strength/core → morning core → daily face/posture block → evening
+ * facial/mobility wind-down. No duplicated exercise data is stored.
+ */
+export function buildMergedSessionPlan(dayPlan: DayPlan): SessionPlan {
+  const combined = [...dayPlan.morning.exercises, ...dayPlan.evening.exercises];
+  const bestById = new Map<string, ExerciseItem>();
+  for (const ex of combined) {
+    const prev = bestById.get(ex.id);
+    if (!prev || exerciseDoseVolume(ex) > exerciseDoseVolume(prev)) {
+      bestById.set(ex.id, ex);
+    }
+  }
+
+  const seen = new Set<string>();
+  const ordered: ExerciseItem[] = [];
+  const append = (list: ExerciseItem[]) => {
+    for (const ex of list) {
+      if (seen.has(ex.id)) continue;
+      seen.add(ex.id);
+      ordered.push(bestById.get(ex.id) ?? ex);
+    }
+  };
+  const isFacePosture = (ex: ExerciseItem) =>
+    Boolean(ex.isFacial || ex.facePostureBlock);
+  const isWindDown = (ex: ExerciseItem) =>
+    isFacePosture(ex) || ex.method === 'mobility';
+
+  append(dayPlan.evening.exercises.filter((ex) => !isWindDown(ex)));
+  append(dayPlan.morning.exercises.filter((ex) => !isWindDown(ex)));
+  append(dayPlan.morning.exercises.filter(isFacePosture));
+  append(dayPlan.evening.exercises.filter(isWindDown));
+  // Future-proof: any exercise not matching the phase filters is still included.
+  append(dayPlan.morning.exercises);
+  append(dayPlan.evening.exercises);
+
+  const base: SessionPlan = {
+    type: 'evening',
+    title: 'Buổi Tối Tổng Hợp — Thân Trên, Bụng Phẳng & Mặt – Dáng',
+    timeWindow: '18:00 – 20:00',
+    durationLabel: '',
+    focusTag: 'Một buổi tối · Gộp Sáng + Tối',
+    summary: `Trọn bộ trong một buổi tối: ${dayPlan.evening.summary} Kèm đầy đủ khối Mặt – Cổ – Dáng và bài bụng phẳng của Ca Sáng.`,
+    warmup: dayPlan.evening.warmup,
+    cooldown: dayPlan.evening.cooldown,
+    exercises: ordered,
+    optionalRest: dayPlan.evening.optionalRest,
+  };
+
+  return {
+    ...base,
+    durationLabel: `${estimateSessionMinutes(base, 0)} phút`,
+  };
+}
+
+/** Returns the active session plan for a day under the chosen schedule mode. */
+export function getSessionPlan(
+  dayId: DayId,
+  sessionType: SessionType,
+  scheduleMode: ScheduleMode = 'single'
+): SessionPlan {
+  const dayPlan = getDayPlan(dayId);
+  // Single mode has exactly one session; callers pass 'evening' (the stored slot).
+  if (scheduleMode === 'single') return buildMergedSessionPlan(dayPlan);
+  return sessionType === 'morning' ? dayPlan.morning : dayPlan.evening;
+}
+
 export function formatCountdownHms(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(clamped / 3600);
@@ -80,11 +189,61 @@ export function formatTimerMmSs(totalSeconds: number): string {
  * - 06:00–08:00 or before 12:00 -> highlight MORNING session
  * - 18:00–20:00 or >= 12:00 -> highlight EVENING session with countdown to ideal window
  */
-export function getTimeAwareContext(date: Date = new Date()): TimeAwareContext {
+function getSingleSessionTimeContext(nowSeconds: number): TimeAwareContext {
+  const morningStart = 6 * 3600;
+  const eveningStart = 18 * 3600;
+  const eveningEnd = 20 * 3600;
+
+  if (nowSeconds >= eveningStart && nowSeconds < eveningEnd) {
+    return {
+      highlightedSession: 'evening',
+      isInsideIdealWindow: true,
+      statusLabel: 'Đang trong khung giờ vàng buổi tối',
+      headline: 'Giờ vàng buổi tối — một buổi tổng hợp đủ thân trên, bụng phẳng & mặt – dáng',
+      countdownLabel: 'Còn lại trong khung 18:00 – 20:00',
+      secondsToTarget: eveningEnd - nowSeconds,
+      targetWindowLabel: '18:00 – 20:00',
+    };
+  }
+
+  if (nowSeconds < eveningStart) {
+    return {
+      highlightedSession: 'evening',
+      isInsideIdealWindow: false,
+      statusLabel: 'Chuẩn bị cho buổi tối tổng hợp',
+      headline:
+        nowSeconds < morningStart
+          ? 'Hôm nay chỉ 1 buổi tối tổng hợp — giữ sức, tối tập trọn gói'
+          : 'Hôm nay chỉ 1 buổi tối tổng hợp — sẵn sàng từ 18:00',
+      countdownLabel: 'Đếm ngược tới khung giờ vàng buổi tối (18:00)',
+      secondsToTarget: eveningStart - nowSeconds,
+      targetWindowLabel: '18:00 – 20:00',
+    };
+  }
+
+  return {
+    highlightedSession: 'evening',
+    isInsideIdealWindow: false,
+    statusLabel: 'Buổi tối tổng hợp đã qua khung giờ vàng',
+    headline: 'Vẫn có thể tập buổi tối tổng hợp — hoặc thả lỏng nhẹ trước khi ngủ',
+    countdownLabel: 'Đếm ngược tới buổi tối ngày mai (18:00)',
+    secondsToTarget: 24 * 3600 - nowSeconds + eveningStart,
+    targetWindowLabel: '18:00 – 20:00',
+  };
+}
+
+export function getTimeAwareContext(
+  date: Date = new Date(),
+  scheduleMode: ScheduleMode = 'single'
+): TimeAwareContext {
   const hours = date.getHours();
   const minutes = date.getMinutes();
   const seconds = date.getSeconds();
   const nowSeconds = hours * 3600 + minutes * 60 + seconds;
+
+  if (scheduleMode === 'single') {
+    return getSingleSessionTimeContext(nowSeconds);
+  }
 
   const morningStart = 6 * 3600;
   const morningEnd = 8 * 3600;

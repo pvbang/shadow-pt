@@ -25,7 +25,12 @@ import {
   ClipboardPaste,
   ShieldCheck,
 } from 'lucide-react';
-import type { BodyMetricEntry, FacialTightSide, ShadowPtState } from '@/lib/types';
+import type {
+  BodyMetricEntry,
+  FacialTightSide,
+  ScheduleMode,
+  ShadowPtState,
+} from '@/lib/types';
 import {
   calculateBmi,
   calculateStreak,
@@ -33,7 +38,7 @@ import {
   getFacialDynamicDirective,
   getProteinTargetGrams,
 } from '@/lib/scheduleLogic';
-import { isValidDateKey } from '@/lib/progressCalendar';
+import { isValidDateKey, logSatisfiesSession } from '@/lib/progressCalendar';
 import {
   decodeBackupCode,
   encodeBackupCode,
@@ -47,6 +52,7 @@ import { ProgressChartSvg } from './ProgressChartSvg';
 
 interface ProgressSettingsProps {
   appState: ShadowPtState;
+  onUpdateScheduleMode: (mode: ScheduleMode) => void;
   onUpdateFacialSide: (side: FacialTightSide) => void;
   onUpdateOverload: (bonusSeconds: number) => void;
   onAddBodyMetric: (entry: Omit<BodyMetricEntry, 'id'>) => void;
@@ -71,6 +77,7 @@ const OVERLOAD_PRESETS = [
 
 export function ProgressSettings({
   appState,
+  onUpdateScheduleMode,
   onUpdateFacialSide,
   onUpdateOverload,
   onAddBodyMetric,
@@ -149,13 +156,14 @@ export function ProgressSettings({
   const [rkcSaved, setRkcSaved] = useState(false);
 
   const streak = calculateStreak(appState.completedSessions, todayKey);
-  const morningCount = appState.completedSessions.filter(
-    (s) => s.sessionType === 'morning'
+  const morningCount = appState.completedSessions.filter((s) =>
+    logSatisfiesSession(s, 'morning', 'split')
   ).length;
-  const eveningCount = appState.completedSessions.filter(
-    (s) => s.sessionType === 'evening'
+  const eveningCount = appState.completedSessions.filter((s) =>
+    logSatisfiesSession(s, 'evening', 'split')
   ).length;
 
+  const singleMode = appState.scheduleMode === 'single';
   const facialDirective = getFacialDynamicDirective(appState.facialTightSide);
 
   const sortedMetrics = [...appState.bodyMetrics].sort((a, b) =>
@@ -432,27 +440,55 @@ export function ProgressSettings({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 space-y-1.5">
-          <p className="text-xs text-slate-400 flex items-center gap-1.5">
-            <Sun className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Ca Sáng hoàn thành</span>
-          </p>
-          <p className="font-display text-4xl font-bold text-slate-100 tabular-nums">
-            {morningCount}{' '}
-            <span className="text-sm font-sans font-normal text-slate-400">buổi</span>
-          </p>
-        </div>
+        {singleMode ? (
+          <>
+            <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 space-y-1.5">
+              <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                <Moon className="w-3.5 h-3.5 text-amber-400" />
+                <span>Buổi tối / tổng hợp xong</span>
+              </p>
+              <p className="font-display text-4xl font-bold text-slate-100 tabular-nums">
+                {eveningCount}{' '}
+                <span className="text-sm font-sans font-normal text-slate-400">buổi</span>
+              </p>
+            </div>
 
-        <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 space-y-1.5">
-          <p className="text-xs text-slate-400 flex items-center gap-1.5">
-            <Moon className="w-3.5 h-3.5 text-amber-400" />
-            <span>Ca Tối hoàn thành</span>
-          </p>
-          <p className="font-display text-4xl font-bold text-slate-100 tabular-nums">
-            {eveningCount}{' '}
-            <span className="text-sm font-sans font-normal text-slate-400">buổi</span>
-          </p>
-        </div>
+            <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 space-y-1.5">
+              <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Tổng buổi đã tập</span>
+              </p>
+              <p className="font-display text-4xl font-bold text-slate-100 tabular-nums">
+                {appState.completedSessions.length}{' '}
+                <span className="text-sm font-sans font-normal text-slate-400">buổi</span>
+              </p>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 space-y-1.5">
+              <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                <Sun className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Ca Sáng hoàn thành</span>
+              </p>
+              <p className="font-display text-4xl font-bold text-slate-100 tabular-nums">
+                {morningCount}{' '}
+                <span className="text-sm font-sans font-normal text-slate-400">buổi</span>
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 space-y-1.5">
+              <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                <Moon className="w-3.5 h-3.5 text-amber-400" />
+                <span>Ca Tối hoàn thành</span>
+              </p>
+              <p className="font-display text-4xl font-bold text-slate-100 tabular-nums">
+                {eveningCount}{' '}
+                <span className="text-sm font-sans font-normal text-slate-400">buổi</span>
+              </p>
+            </div>
+          </>
+        )}
 
         <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 space-y-1.5">
           <p className="text-xs text-slate-400 flex items-center gap-1.5">
@@ -464,6 +500,95 @@ export function ProgressSettings({
             <span className="text-sm font-sans font-normal text-slate-400"> giây</span>
           </p>
         </div>
+      </section>
+
+      {/* Schedule mode: single merged evening session (default) or split morning + evening */}
+      <section
+        aria-labelledby="schedule-mode-heading"
+        className="rounded-2xl bg-[#111827] border border-[#1F2937] p-5 sm:p-6 space-y-4"
+      >
+        <div className="space-y-1">
+          <h2
+            id="schedule-mode-heading"
+            className="font-display text-2xl font-bold text-slate-50"
+          >
+            Chế Độ Lịch Tập Mỗi Ngày
+          </h2>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Chọn{' '}
+            <strong className="text-slate-200">1 buổi tối tổng hợp</strong> (mặc
+            định — gộp trọn Sáng + Tối) hoặc tách{' '}
+            <strong className="text-slate-200">2 ca Sáng + Tối</strong>. Đổi bất cứ
+            lúc nào, không mất tiến độ.
+          </p>
+        </div>
+
+        <div
+          className="grid grid-cols-1 md:grid-cols-2 gap-3"
+          role="radiogroup"
+          aria-label="Chế độ lịch tập mỗi ngày"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={singleMode}
+            onClick={() => onUpdateScheduleMode('single')}
+            className={`min-h-[46px] rounded-xl border p-4 text-left space-y-1.5 transition-colors cursor-pointer ${
+              singleMode
+                ? 'bg-emerald-500/15 border-emerald-500'
+                : 'bg-[#090D16] border-[#1F2937] hover:border-slate-600'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p
+                className={`text-sm font-bold ${
+                  singleMode ? 'text-emerald-300' : 'text-slate-100'
+                }`}
+              >
+                1 buổi/ngày — Buổi tối tổng hợp
+              </p>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 whitespace-nowrap">
+                MẶC ĐỊNH
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Gộp trọn Ca Sáng + Ca Tối vào một buổi tối (18:00–20:00, ~51–56
+              phút; Chủ Nhật phục hồi ~37 phút). Chỉ cần tập một lần mỗi ngày.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!singleMode}
+            onClick={() => onUpdateScheduleMode('split')}
+            className={`min-h-[46px] rounded-xl border p-4 text-left space-y-1.5 transition-colors cursor-pointer ${
+              !singleMode
+                ? 'bg-amber-500/15 border-amber-500'
+                : 'bg-[#090D16] border-[#1F2937] hover:border-slate-600'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p
+                className={`text-sm font-bold ${
+                  !singleMode ? 'text-amber-300' : 'text-slate-100'
+                }`}
+              >
+                2 buổi/ngày — Ca Sáng + Ca Tối
+              </p>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Giữ lịch tách ca: Ca Sáng 22–24 phút (bụng phẳng + Mặt – Cổ – Dáng)
+              và Ca Tối 30–35 phút (thân trên, core, giãn cơ). Chủ Nhật tối có
+              thể nghỉ hoàn toàn.
+            </p>
+          </button>
+        </div>
+
+        <p className="text-[11px] text-slate-400 leading-relaxed">
+          Đổi chế độ không xóa lịch sử: buổi gộp được tính đủ cho cả Sáng + Tối
+          nếu bạn chuyển lại 2 ca; buổi cũ vẫn hiện trong Lịch 30 ngày.
+        </p>
       </section>
 
       {/* Module 1 & 2: Facial Asymmetry Personalization + Progressive Overload */}
@@ -862,7 +987,7 @@ export function ProgressSettings({
           <p className="text-xs text-slate-400 leading-relaxed">
             Dùng để tính BMI và mục tiêu đạm mỗi ngày (1,6–2,2 g/kg). Bạn có thể
             đặt ngày bắt đầu là <strong className="text-slate-200">01/01/2027</strong>{' '}
-            để lịch 30 ngày và chuỗi ngày tập bắt đầu đúng từ sáng mai.
+            để lịch 30 ngày và chuỗi ngày tập bắt đầu đúng từ ngày đó.
           </p>
         </div>
 

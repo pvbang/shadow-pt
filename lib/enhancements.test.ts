@@ -8,27 +8,37 @@ import {
   MEAL_PLAN_7_DAYS,
 } from './knowledgeData';
 import {
+  buildMergedSessionPlan,
   calculateBmi,
   calculateStreak,
   estimateSessionDurationSeconds,
   estimateSessionMinutes,
   formatExerciseDose,
+  formatSessionLabel,
   formatSideLabel,
   getEffectiveHoldSeconds,
   getPersonalizedExercise,
   getProteinTargetGrams,
+  getScheduledSessionTypes,
+  getSessionPlan,
+  getTimeAwareContext,
   upsertCompletedSession,
 } from './scheduleLogic';
 import {
   addDaysToKey,
   buildThirtyDayChecklist,
   diffDaysKeys,
+  getChecklistSessionStatus,
+  getConsecutiveMissedDays,
+  getMakeupRuleText,
   getMissedSessionsNeedingMakeup,
   getProgramStats,
   getTodayMakeupBanner,
   isValidDateKey,
+  logSatisfiesSession,
   resolveChecklistAnchor,
 } from './progressCalendar';
+import { buildWorkoutSegments } from './workoutEngine';
 import {
   decodeBackupCode,
   encodeBackupCode,
@@ -38,7 +48,12 @@ import {
   normalizeShadowPtState,
   shouldRemindBackup,
 } from './storage';
-import type { CompletedSessionLog, DayId, SessionType } from './types';
+import type {
+  CompletedSessionLog,
+  DayId,
+  ScheduleMode,
+  SessionType,
+} from './types';
 
 const allExercises = WEEKLY_SCHEDULE.flatMap((d) => [
   ...d.morning.exercises,
@@ -180,7 +195,7 @@ test('session durations include warm-up/cooldown and stay inside the daily time 
 
 test('program checklist: 30 days from start date with correct today/past/future statuses', () => {
   const start = '2026-12-31';
-  const checklist = buildThirtyDayChecklist(start, start, []);
+  const checklist = buildThirtyDayChecklist(start, start, [], 30, 'split');
   assert.equal(checklist.length, 30);
   assert.equal(checklist[0].dateKey, '2026-12-31');
   assert.equal(checklist[29].dateKey, '2027-01-29');
@@ -190,7 +205,7 @@ test('program checklist: 30 days from start date with correct today/past/future 
   assert.equal(checklist[1].morning.status, 'pending');
 
   // Invalid start date falls back to today.
-  const fallback = buildThirtyDayChecklist('not-a-date', start, []);
+  const fallback = buildThirtyDayChecklist('not-a-date', start, [], 30, 'split');
   assert.equal(fallback[0].dateKey, start);
 
   assert.equal(addDaysToKey('2026-12-31', 1), '2027-01-01');
@@ -208,7 +223,7 @@ test('missed sessions: within 48h are makeup-eligible, older misses expire, Sund
     makeLog('2026-12-29', 'morning'),
     makeLog('2026-12-31', 'morning'),
   ];
-  const checklist = buildThirtyDayChecklist(start, today, logs);
+  const checklist = buildThirtyDayChecklist(start, today, logs, 30, 'split');
   const mon = checklist[0];
   const tue = checklist[1];
   const wed = checklist[2];
@@ -223,19 +238,19 @@ test('missed sessions: within 48h are makeup-eligible, older misses expire, Sund
   assert.equal(thu.morning.status, 'completed');
   assert.equal(thu.evening.status, 'pending');
 
-  const pending = getMissedSessionsNeedingMakeup(start, today, logs);
+  const pending = getMissedSessionsNeedingMakeup(start, today, logs, 'split');
   assert.equal(pending.length, 3);
   assert.ok(pending.every((item) => item.daysLate <= 2));
   assert.ok(pending[0].ruleText.length > 20);
 
   // Older than 48h expires and is no longer counted as pending makeup.
-  const laterChecklist = buildThirtyDayChecklist(start, '2027-01-04', logs);
+  const laterChecklist = buildThirtyDayChecklist(start, '2027-01-04', logs, 30, 'split');
   assert.equal(laterChecklist[2].morning.status, 'missed_expired');
   assert.equal(laterChecklist[2].evening.status, 'missed_expired');
 
   // Sunday evening is optional rest, never a missed session.
   // 2027-01-03 is a Sunday.
-  const sundayChecklist = buildThirtyDayChecklist('2026-12-28', '2027-01-06', []);
+  const sundayChecklist = buildThirtyDayChecklist('2026-12-28', '2027-01-06', [], 30, 'split');
   const sunday = sundayChecklist.find((d) => d.dateKey === '2027-01-03');
   assert.ok(sunday);
   assert.equal(sunday.dayId, 7);
@@ -252,13 +267,13 @@ test('checklist rolls to the next 30-day cycle and makeup still works across the
   const start = '2026-12-01';
   const today = '2026-12-31'; // exactly 30 days after start
   assert.equal(resolveChecklistAnchor(start, today), '2026-12-31');
-  const checklist = buildThirtyDayChecklist(start, today, []);
+  const checklist = buildThirtyDayChecklist(start, today, [], 30, 'split');
   assert.equal(checklist[0].dateKey, '2026-12-31');
   assert.equal(checklist[0].isToday, true);
   assert.equal(checklist.length, 30);
 
   // Yesterday's missed sessions belong to the previous cycle but are still makeup-eligible.
-  const pending = getMissedSessionsNeedingMakeup(start, today, []);
+  const pending = getMissedSessionsNeedingMakeup(start, today, [], 'split');
   assert.ok(pending.some((p) => p.dateKey === '2026-12-30' && p.sessionType === 'evening'));
   assert.ok(pending.some((p) => p.dateKey === '2026-12-29' && p.sessionType === 'morning'));
   assert.equal(pending.some((p) => p.dateKey === '2026-12-28'), false);
@@ -273,7 +288,7 @@ test('checklist rolls to the next 30-day cycle and makeup still works across the
 test('rollover keeps soft-reset working and completion rate never exceeds 100%', () => {
   // Day 31 of the programme: checklist rolls to a fresh cycle, yet missed days
   // from the previous cycle still trigger the soft-reset banner.
-  const banner = getTodayMakeupBanner('2026-12-01', '2026-12-31', []);
+  const banner = getTodayMakeupBanner('2026-12-01', '2026-12-31', [], 'split');
   assert.ok(banner);
   assert.equal(banner.kind, 'soft_reset');
   if (banner.kind === 'soft_reset') {
@@ -289,7 +304,7 @@ test('rollover keeps soft-reset working and completion rate never exceeds 100%',
     logs.push(makeLog(date, 'morning'));
     logs.push(makeLog(date, 'evening'));
   }
-  const checklist = buildThirtyDayChecklist(start, today, logs);
+  const checklist = buildThirtyDayChecklist(start, today, logs, 30, 'split');
   const stats = getProgramStats(checklist);
   assert.equal(stats.totalRequiredSoFar, 15); // 8 mornings + 7 evenings (Sunday evening optional)
   assert.equal(stats.completed, 15);
@@ -305,7 +320,7 @@ test('advance sessions are credited to their future date without touching today'
     forDate: '2027-01-02',
     isMakeup: false,
   });
-  const checklist = buildThirtyDayChecklist(today, today, [advanceLog]);
+  const checklist = buildThirtyDayChecklist(today, today, [advanceLog], 30, 'split');
   const todayCell = checklist.find((d) => d.dateKey === today);
   const futureCell = checklist.find((d) => d.dateKey === '2027-01-02');
   assert.ok(todayCell && futureCell);
@@ -348,13 +363,13 @@ test('makeup credits the missed date, updates calendar and streak', () => {
     forDate: '2026-12-30',
     isMakeup: true,
   });
-  const checklist = buildThirtyDayChecklist(start, today, [makeupLog]);
+  const checklist = buildThirtyDayChecklist(start, today, [makeupLog], 30, 'split');
   const dec30 = checklist.find((d) => d.dateKey === '2026-12-30');
   assert.ok(dec30);
   assert.equal(dec30.evening.status, 'completed_makeup');
   assert.equal(dec30.morning.status, 'missed_makeup');
 
-  const pending = getMissedSessionsNeedingMakeup(start, today, [makeupLog]);
+  const pending = getMissedSessionsNeedingMakeup(start, today, [makeupLog], 'split');
   assert.equal(
     pending.some((p) => p.dateKey === '2026-12-30' && p.sessionType === 'evening'),
     false
@@ -365,7 +380,7 @@ test('makeup credits the missed date, updates calendar and streak', () => {
   assert.equal(calculateStreak(logs, today), 2);
 
   // On the following day, makeup is still credited to the original date.
-  const nextDayChecklist = buildThirtyDayChecklist(start, '2027-01-01', logs);
+  const nextDayChecklist = buildThirtyDayChecklist(start, '2027-01-01', logs, 30, 'split');
   assert.equal(
     nextDayChecklist.find((d) => d.dateKey === '2026-12-30')?.evening.status,
     'completed_makeup'
@@ -375,18 +390,18 @@ test('makeup credits the missed date, updates calendar and streak', () => {
 test('today makeup banner prioritises pending makeup then soft reset after 3 missed days', () => {
   const start = '2026-12-29';
   const today = '2026-12-31';
-  const banner = getTodayMakeupBanner(start, today, []);
+  const banner = getTodayMakeupBanner(start, today, [], 'split');
   assert.ok(banner);
   assert.equal(banner.kind, 'makeup');
   if (banner.kind === 'makeup') {
     assert.ok(banner.pendingCount >= 4);
   }
 
-  const resetBanner = getTodayMakeupBanner('2026-12-25', '2026-12-31', []);
+  const resetBanner = getTodayMakeupBanner('2026-12-25', '2026-12-31', [], 'split');
   assert.ok(resetBanner);
   assert.equal(resetBanner.kind, 'soft_reset');
 
-  const cleanBanner = getTodayMakeupBanner(today, today, []);
+  const cleanBanner = getTodayMakeupBanner(today, today, [], 'split');
   assert.equal(cleanBanner, null);
 });
 
@@ -533,6 +548,19 @@ test('habits cover nutrition, movement, recovery and face/posture', () => {
   assert.doesNotMatch(chewUnknown.title, /bên (phải|trái)/i);
   assert.doesNotMatch(chewUnknown.detail, /bên (phải|trái)/i);
   assert.match(leftHabits.find((h) => h.id === 'sleep_back')!.detail, /bên trái/);
+
+  // Single (default evening) schedule keeps stable IDs but adapts morning-specific habits.
+  const singleHabits = getDailyHabits('left', 'single');
+  const splitHabits = getDailyHabits('left', 'split');
+  assert.deepEqual(singleHabits.map((h) => h.id), splitHabits.map((h) => h.id));
+  assert.match(splitHabits.find((h) => h.id === 'water_morning')!.title, /tập sáng/);
+  assert.match(splitHabits.find((h) => h.id === 'fasted_morning')!.title, /buổi sáng/);
+  const singleWater = singleHabits.find((h) => h.id === 'water_morning')!;
+  const singleFasted = singleHabits.find((h) => h.id === 'fasted_morning')!;
+  assert.doesNotMatch(singleWater.title, /sáng/i);
+  assert.match(singleWater.title, /tập tối/i);
+  assert.doesNotMatch(singleFasted.title, /buổi sáng/);
+  assert.match(singleFasted.title, /tối/i);
 });
 
 test('hybrid dynamic block: new exercises are scheduled, prescribed and unaffected by hold overload', () => {
@@ -819,4 +847,285 @@ test('face & posture knowledge covers left-chewer, temple limits, jawline and po
   assert.match(postureText, /Chin Tuck/);
   assert.match(postureText, /Wall Angel/);
   assert.match(postureText, /45–60 phút/);
+});
+
+test('single mode default merges morning + evening into one evening session without duplicates', () => {
+  const defaults = getDefaultShadowPtState('2027-01-01');
+  assert.equal(defaults.scheduleMode, 'single');
+  assert.deepEqual(getScheduledSessionTypes(), ['evening']);
+  assert.deepEqual(getScheduledSessionTypes('single'), ['evening']);
+  assert.deepEqual(getScheduledSessionTypes('split'), ['morning', 'evening']);
+  assert.equal(getTimeAwareContext(new Date(2027, 0, 1, 7, 0)).highlightedSession, 'evening');
+  assert.equal(buildThirtyDayChecklist('2026-12-28', '2026-12-31', [], 30)[0].morning.status, 'not_scheduled');
+  assert.equal(formatSessionLabel('evening', 'single'), 'Buổi tối tổng hợp');
+  assert.equal(formatSessionLabel('evening', 'split'), 'Ca Tối');
+  assert.equal(formatSessionLabel('morning', 'split'), 'Ca Sáng');
+
+  for (const day of WEEKLY_SCHEDULE) {
+    const merged = buildMergedSessionPlan(day);
+    const expectedIds = new Set(
+      [...day.morning.exercises, ...day.evening.exercises].map((e) => e.id)
+    );
+    const mergedIds = merged.exercises.map((e) => e.id);
+
+    assert.equal(merged.type, 'evening');
+    assert.equal(merged.timeWindow, '18:00 – 20:00');
+    assert.match(merged.title, /Buổi Tối Tổng Hợp/);
+    assert.equal(merged.exercises.length, expectedIds.size, `${day.dayName} dropped/duplicated exercises`);
+    assert.equal(new Set(mergedIds).size, mergedIds.length, `${day.dayName} duplicate merged ids`);
+    for (const id of expectedIds) {
+      assert.ok(mergedIds.includes(id), `${day.dayName} merged missing ${id}`);
+    }
+    assert.equal(merged.optionalRest, day.evening.optionalRest === true);
+    assert.ok(merged.warmup.length >= 2);
+    assert.ok(merged.cooldown.length >= 1);
+
+    // Duration label is derived from the same estimator and stays in the one-evening budget.
+    const minutes = estimateSessionMinutes(merged, 0);
+    assert.equal(merged.durationLabel, `${minutes} phút`);
+    assert.equal(
+      Number(merged.durationLabel.match(/(\d+)\s*phút/)?.[1]),
+      minutes,
+      `${day.dayName} merged label mismatch`
+    );
+    if (day.dayId === 7) {
+      assert.ok(minutes >= 30 && minutes <= 45, `Sunday merged ${minutes}m`);
+    } else {
+      assert.ok(minutes >= 50 && minutes <= 57, `${day.dayName} merged ${minutes}m`);
+    }
+
+    // Per-side sets expand to unique engine segment IDs.
+    const segments = buildWorkoutSegments(merged.exercises, 'left', 0);
+    assert.equal(new Set(segments.map((s) => s.id)).size, segments.length);
+
+    // getSessionPlan exposes the same derived merged plan in single mode.
+    const viaHelper = getSessionPlan(day.dayId, 'evening', 'single');
+    assert.deepEqual(viaHelper.exercises.map((e) => e.id), mergedIds);
+    assert.equal(
+      getSessionPlan(day.dayId, 'morning', 'split').title,
+      day.morning.title
+    );
+  }
+
+  // Sunday has the same vacuum in both halves: keep the higher-dose version once.
+  const sunday = buildMergedSessionPlan(WEEKLY_SCHEDULE[6]);
+  const sundayVacuums = sunday.exercises.filter((e) => e.id === 'stomach-vacuum');
+  assert.equal(sundayVacuums.length, 1);
+  assert.equal(sundayVacuums[0].sets, 4);
+  assert.match(sundayVacuums[0].nameVi, /Chuyên sâu/);
+
+  // Ordering: evening main work first, then morning core + face block, evening wind-down last.
+  const monday = buildMergedSessionPlan(WEEKLY_SCHEDULE[0]);
+  assert.equal(monday.exercises[0].id, 'tempo-pushup');
+  assert.equal(monday.exercises[monday.exercises.length - 1].id, 'nasal-lip-posture');
+  const wednesdayIds = buildMergedSessionPlan(WEEKLY_SCHEDULE[2]).exercises.map((e) => e.id);
+  assert.ok(
+    wednesdayIds.indexOf('facial-morning-combo') <
+      wednesdayIds.indexOf('facial-evening-tmj')
+  );
+  assert.ok(
+    wednesdayIds.indexOf('facial-evening-tmj') <
+      wednesdayIds.indexOf('doorway-chest-stretch')
+  );
+  assert.equal(wednesdayIds[wednesdayIds.length - 1], 'doorway-chest-stretch');
+  const sundayIds = sunday.exercises.map((e) => e.id);
+  assert.equal(sundayIds[sundayIds.length - 1], 'facial-evening-tmj');
+  assert.ok(sundayIds.indexOf('full-body-decompression-stretch') > sundayIds.indexOf('nasal-lip-posture'));
+});
+
+test('schedule mode defaults to single, migrates safely and round-trips through backup code', async () => {
+  const legacy = normalizeShadowPtState(
+    { completedSessions: [makeLog('2027-01-01', 'evening')] },
+    '2026-12-31'
+  );
+  assert.equal(legacy.scheduleMode, 'single');
+  assert.equal(legacy.completedSessions.length, 1);
+
+  assert.equal(
+    normalizeShadowPtState({ scheduleMode: 'split' }, '2026-12-31').scheduleMode,
+    'split'
+  );
+  assert.equal(
+    normalizeShadowPtState({ scheduleMode: 'weird' }, '2026-12-31').scheduleMode,
+    'single'
+  );
+
+  const state = getDefaultShadowPtState('2027-01-01');
+  state.scheduleMode = 'split';
+  state.completedSessions = [
+    makeLog('2027-01-01', 'evening', { scheduleMode: 'single' }),
+    makeLog('2027-01-02', 'morning', { scheduleMode: 'split' }),
+  ];
+  const decodedJson = importShadowPtStateJson(exportShadowPtStateJson(state));
+  assert.equal(decodedJson.scheduleMode, 'split');
+  assert.equal(decodedJson.completedSessions[0].scheduleMode, 'single');
+  assert.equal(decodedJson.completedSessions[1].scheduleMode, 'split');
+
+  const decodedCode = await decodeBackupCode(await encodeBackupCode(state));
+  assert.equal(decodedCode.scheduleMode, 'split');
+  assert.equal(decodedCode.completedSessions[0].scheduleMode, 'single');
+});
+
+test('single mode time context always highlights the evening merged session', () => {
+  const morning = getTimeAwareContext(new Date(2027, 0, 1, 7, 0, 0), 'single');
+  assert.equal(morning.highlightedSession, 'evening');
+  assert.equal(morning.isInsideIdealWindow, false);
+  assert.equal(morning.secondsToTarget, 11 * 3600);
+  assert.equal(morning.targetWindowLabel, '18:00 – 20:00');
+  assert.match(morning.headline, /tổng hợp/i);
+  assert.doesNotMatch(morning.headline, /Ca Sáng/);
+
+  const evening = getTimeAwareContext(new Date(2027, 0, 1, 19, 0, 0), 'single');
+  assert.equal(evening.highlightedSession, 'evening');
+  assert.equal(evening.isInsideIdealWindow, true);
+  assert.equal(evening.secondsToTarget, 3600);
+  assert.match(evening.headline, /Giờ vàng buổi tối/);
+
+  const late = getTimeAwareContext(new Date(2027, 0, 1, 22, 0, 0), 'single');
+  assert.equal(late.highlightedSession, 'evening');
+  assert.equal(late.isInsideIdealWindow, false);
+  assert.equal(late.secondsToTarget, 20 * 3600);
+  assert.match(late.headline, /tổng hợp/i);
+});
+
+test('single mode checklist, stats, makeup and mode switching stay consistent', () => {
+  const start = '2026-12-28'; // Monday
+  const today = '2026-12-31'; // Thursday
+  const logs = [makeLog('2026-12-28', 'evening', { scheduleMode: 'single' })];
+  const checklist = buildThirtyDayChecklist(start, today, logs, 30, 'single');
+
+  for (const day of checklist) {
+    assert.equal(day.morning.status, 'not_scheduled');
+    assert.equal(day.morning.isScheduled, false);
+    assert.equal(day.evening.isScheduled, true);
+  }
+  const mon = checklist.find((d) => d.dateKey === '2026-12-28')!;
+  const tue = checklist.find((d) => d.dateKey === '2026-12-29')!;
+  const wed = checklist.find((d) => d.dateKey === '2026-12-30')!;
+  const thu = checklist.find((d) => d.dateKey === '2026-12-31')!;
+  assert.equal(mon.evening.status, 'completed');
+  assert.equal(tue.evening.status, 'missed_makeup');
+  assert.equal(wed.evening.status, 'missed_makeup');
+  assert.equal(thu.evening.status, 'pending');
+
+  // Only one makeup item per missed day (no phantom morning misses).
+  const pending = getMissedSessionsNeedingMakeup(start, today, logs, 'single');
+  assert.equal(pending.length, 2);
+  for (const item of pending) {
+    assert.equal(item.sessionType, 'evening');
+    assert.match(item.sessionTitle, /Buổi Tối Tổng Hợp/);
+    assert.match(item.ruleTitle, /Buổi tối tổng hợp/);
+    assert.match(item.ruleText, /48 giờ/);
+  }
+  const rule = getMakeupRuleText('evening', '2026-12-30', 1, 'single');
+  assert.match(rule.ruleTitle, /Buổi tối tổng hợp/);
+  const banner = getTodayMakeupBanner(start, today, logs, 'single');
+  assert.ok(banner && banner.kind === 'makeup');
+  if (banner && banner.kind === 'makeup') {
+    assert.equal(banner.pendingCount, 2);
+    assert.equal(banner.item.sessionType, 'evening');
+  }
+
+  // Sunday merged session in single mode is optional rest and excluded from required count.
+  const pastSunday = buildThirtyDayChecklist('2026-12-28', '2027-01-06', [], 30, 'single');
+  const sunday = pastSunday.find((d) => d.dateKey === '2027-01-03');
+  assert.ok(sunday);
+  assert.equal(sunday.dayId, 7);
+  assert.equal(sunday.morning.status, 'not_scheduled');
+  assert.equal(sunday.evening.status, 'optional_rest');
+  assert.equal(sunday.evening.isRestOptional, true);
+  const sundayStats = getProgramStats(pastSunday);
+  assert.equal(sundayStats.restOptional, 1);
+  assert.equal(sundayStats.totalRequiredSoFar, 9); // Dec 28 – Jan 6: 10 days minus optional Sunday
+
+  // Completing every required single session yields 100%.
+  const singleLogs: CompletedSessionLog[] = [
+    '2026-12-28',
+    '2026-12-29',
+    '2026-12-30',
+    '2026-12-31',
+    '2027-01-01',
+    '2027-01-02',
+    '2027-01-04',
+  ].map((date) => makeLog(date, 'evening', { scheduleMode: 'single' }));
+  const fullChecklist = buildThirtyDayChecklist('2026-12-28', '2027-01-04', singleLogs, 30, 'single');
+  const fullStats = getProgramStats(fullChecklist);
+  assert.equal(fullStats.totalRequiredSoFar, 7);
+  assert.equal(fullStats.completed, 7);
+  assert.equal(fullStats.completionRate, 100);
+
+  // Consecutive missed days ignore the optional Sunday and only need the evening slot.
+  assert.equal(getConsecutiveMissedDays('2026-12-28', today, [], 90, 'single'), 3);
+  assert.equal(getConsecutiveMissedDays('2027-01-03', '2027-01-04', [], 90, 'single'), 0);
+  const resetBanner = getTodayMakeupBanner('2026-12-25', today, [], 'single');
+  assert.ok(resetBanner && resetBanner.kind === 'soft_reset');
+
+  // Optional-only Sunday is skipped (not treated as a break) when counting missed days.
+  assert.equal(getConsecutiveMissedDays('2026-12-28', '2027-01-05', [], 90, 'single'), 7);
+  const crossSundayBanner = getTodayMakeupBanner('2026-12-28', '2027-01-05', [], 'single');
+  assert.ok(crossSundayBanner && crossSundayBanner.kind === 'soft_reset');
+  if (crossSundayBanner && crossSundayBanner.kind === 'soft_reset') {
+    assert.equal(crossSundayBanner.consecutiveMissedDays, 7);
+  }
+  const crossSundayStats = getProgramStats(
+    buildThirtyDayChecklist('2026-12-28', '2027-01-05', [], 30, 'single')
+  );
+  assert.equal(crossSundayStats.consecutiveMissedDays, 7);
+
+  // Log matching across modes: split morning-only does not satisfy single;
+  // a combined single-mode log satisfies both slots when switching back to split.
+  const splitMorningOnly = makeLog('2026-12-29', 'morning', { scheduleMode: 'split' });
+  assert.equal(
+    getChecklistSessionStatus('2026-12-29', today, 'evening', [splitMorningOnly], 'single')
+      .status,
+    'missed_makeup'
+  );
+  const legacyEvening = makeLog('2026-12-29', 'evening');
+  assert.equal(
+    getChecklistSessionStatus('2026-12-29', today, 'evening', [legacyEvening], 'single')
+      .status,
+    'completed'
+  );
+  const combined = makeLog('2026-12-30', 'evening', { scheduleMode: 'single' });
+  const splitView = buildThirtyDayChecklist(start, today, [combined], 30, 'split');
+  const dec30 = splitView.find((d) => d.dateKey === '2026-12-30')!;
+  assert.equal(dec30.morning.status, 'completed');
+  assert.equal(dec30.evening.status, 'completed');
+  const splitMorning = makeLog('2026-12-30', 'morning', { scheduleMode: 'split' });
+  const splitMorningView = buildThirtyDayChecklist(start, today, [splitMorning], 30, 'split');
+  const dec30MorningOnly = splitMorningView.find((d) => d.dateKey === '2026-12-30')!;
+  assert.equal(dec30MorningOnly.morning.status, 'completed');
+  assert.equal(dec30MorningOnly.evening.status, 'missed_makeup');
+
+  // Shared log matcher: combined log covers both slots; a split slate cannot erase it.
+  assert.equal(logSatisfiesSession(combined, 'morning', 'split'), true);
+  assert.equal(logSatisfiesSession(combined, 'evening', 'split'), true);
+  assert.equal(logSatisfiesSession(combined, 'evening', 'single'), true);
+  for (const incoming of [
+    makeLog('2026-12-30', 'evening', { scheduleMode: 'split' }),
+    makeLog('2026-12-30', 'morning', { scheduleMode: 'split' }),
+  ]) {
+    const afterReplay = upsertCompletedSession([combined], incoming);
+    assert.equal(afterReplay.length, 1);
+    assert.equal(afterReplay[0].scheduleMode, 'single');
+    const replayView = buildThirtyDayChecklist(start, today, afterReplay, 30, 'split');
+    const dec30Replay = replayView.find((d) => d.dateKey === '2026-12-30')!;
+    assert.equal(dec30Replay.morning.status, 'completed');
+    assert.equal(dec30Replay.evening.status, 'completed');
+  }
+  // A combined replay supersedes both split-slot logs for that day.
+  const splitDayLogs = [
+    makeLog('2026-12-30', 'morning', { scheduleMode: 'split' }),
+    makeLog('2026-12-30', 'evening', { scheduleMode: 'split' }),
+  ];
+  const afterCombinedReplay = upsertCompletedSession(
+    splitDayLogs,
+    makeLog('2026-12-30', 'evening', { scheduleMode: 'single' })
+  );
+  assert.equal(afterCombinedReplay.length, 1);
+  assert.equal(afterCombinedReplay[0].scheduleMode, 'single');
+  const combinedReplayView = buildThirtyDayChecklist(start, today, afterCombinedReplay, 30, 'split');
+  const dec30CombinedReplay = combinedReplayView.find((d) => d.dateKey === '2026-12-30')!;
+  assert.equal(dec30CombinedReplay.morning.status, 'completed');
+  assert.equal(dec30CombinedReplay.evening.status, 'completed');
 });

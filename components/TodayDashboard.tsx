@@ -40,10 +40,11 @@ import {
   getFacialDynamicDirective,
   getPersonalizedExercise,
   getProteinTargetGrams,
+  getSessionPlan,
   getTimeAwareContext,
   getTodayDayId,
 } from '@/lib/scheduleLogic';
-import { getTodayMakeupBanner } from '@/lib/progressCalendar';
+import { getTodayMakeupBanner, logSatisfiesSession } from '@/lib/progressCalendar';
 import { DAILY_TIPS } from '@/lib/knowledgeData';
 import { getLastBackupAt, shouldRemindBackup } from '@/lib/storage';
 import { useClientNowMs } from '@/lib/useClientNow';
@@ -74,29 +75,42 @@ export function TodayDashboard({
   const todayDayId = getTodayDayId(effectiveNow);
   const todayKey = getDateKey(effectiveNow);
   const todayPlan = getDayPlan(todayDayId);
-  const timeCtx = getTimeAwareContext(effectiveNow);
+  const scheduleMode = appState.scheduleMode;
+  const singleMode = scheduleMode === 'single';
+  const timeCtx = getTimeAwareContext(effectiveNow, scheduleMode);
 
-  const primaryType: SessionType = timeCtx.highlightedSession;
+  const primaryType: SessionType = singleMode
+    ? 'evening'
+    : timeCtx.highlightedSession;
   const secondaryType: SessionType = primaryType === 'morning' ? 'evening' : 'morning';
-  const primarySession: SessionPlan =
-    primaryType === 'morning' ? todayPlan.morning : todayPlan.evening;
-  const secondarySession: SessionPlan =
-    secondaryType === 'morning' ? todayPlan.morning : todayPlan.evening;
+  const primarySession: SessionPlan = getSessionPlan(
+    todayDayId,
+    primaryType,
+    scheduleMode
+  );
+  const secondarySession: SessionPlan = getSessionPlan(
+    todayDayId,
+    secondaryType,
+    scheduleMode
+  );
 
   const isCompletedToday = (type: SessionType) =>
     now !== null &&
     appState.completedSessions.some(
-      (s) => getEffectiveSessionDateKey(s) === todayKey && s.sessionType === type
+      (s) =>
+        getEffectiveSessionDateKey(s) === todayKey &&
+        logSatisfiesSession(s, type, scheduleMode)
     );
 
   const completedHabits = now ? appState.habitsByDate[todayKey] ?? [] : [];
   const habitCount = completedHabits.length;
   const streak = now ? calculateStreak(appState.completedSessions, todayKey) : 0;
-  const totalMorning = appState.completedSessions.filter(
-    (s) => s.sessionType === 'morning'
+  const totalCompleted = appState.completedSessions.length;
+  const totalMorning = appState.completedSessions.filter((s) =>
+    logSatisfiesSession(s, 'morning', 'split')
   ).length;
-  const totalEvening = appState.completedSessions.filter(
-    (s) => s.sessionType === 'evening'
+  const totalEvening = appState.completedSessions.filter((s) =>
+    logSatisfiesSession(s, 'evening', 'split')
   ).length;
 
   const primaryEstMin = estimateSessionMinutes(
@@ -109,7 +123,7 @@ export function TodayDashboard({
   );
 
   const facialDirective = getFacialDynamicDirective(appState.facialTightSide);
-  const dailyHabits = getDailyHabits(appState.facialTightSide);
+  const dailyHabits = getDailyHabits(appState.facialTightSide, appState.scheduleMode);
   const lastBackupAt = nowMs !== null ? getLastBackupAt() : null;
   const backupReminder = nowMs !== null && shouldRemindBackup(lastBackupAt, nowMs);
 
@@ -127,7 +141,8 @@ export function TodayDashboard({
     ? getTodayMakeupBanner(
         appState.programStartDate || todayKey,
         todayKey,
-        appState.completedSessions
+        appState.completedSessions,
+        scheduleMode
       )
     : null;
 
@@ -224,7 +239,12 @@ export function TodayDashboard({
             </div>
             <div className="space-y-1">
               <p className="text-sm font-bold text-amber-200">
-                Bạn lỡ buổi {makeupBanner.item.sessionType === 'morning' ? 'Ca Sáng' : 'Ca Tối'}{' '}
+                Bạn lỡ{' '}
+                {scheduleMode === 'single'
+                  ? 'buổi tối tổng hợp'
+                  : makeupBanner.item.sessionType === 'morning'
+                  ? 'Ca Sáng'
+                  : 'Ca Tối'}{' '}
                 {makeupBanner.item.dayName} ({makeupBanner.item.daysLate} ngày trước)
                 {makeupBanner.pendingCount > 1
                   ? ` · còn ${makeupBanner.pendingCount} buổi chờ bù`
@@ -285,7 +305,11 @@ export function TodayDashboard({
                       : 'text-amber-400 font-semibold'
                   }
                 >
-                  {primaryType === 'morning' ? 'CA SÁNG NỔI BẬT' : 'CA TỐI NỔI BẬT'}
+                  {singleMode
+                    ? 'BUỔI TỐI TỔNG HỢP'
+                    : primaryType === 'morning'
+                    ? 'CA SÁNG NỔI BẬT'
+                    : 'CA TỐI NỔI BẬT'}
                 </span>
                 <span className="text-slate-600" aria-hidden="true">
                   ·
@@ -445,12 +469,23 @@ export function TodayDashboard({
               </p>
             </div>
             <div className="pl-4">
-              <p className="text-xs text-slate-400">Sáng / Tối</p>
-              <p className="font-display text-3xl font-bold text-slate-100 tabular-nums mt-1">
-                {totalMorning}
-                <span className="text-slate-600 mx-1">/</span>
-                {totalEvening}
-              </p>
+              {singleMode ? (
+                <>
+                  <p className="text-xs text-slate-400">Tổng buổi tập</p>
+                  <p className="font-display text-3xl font-bold text-slate-100 tabular-nums mt-1">
+                    {totalCompleted}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-400">Sáng / Tối</p>
+                  <p className="font-display text-3xl font-bold text-slate-100 tabular-nums mt-1">
+                    {totalMorning}
+                    <span className="text-slate-600 mx-1">/</span>
+                    {totalEvening}
+                  </p>
+                </>
+              )}
             </div>
             <div className="pl-4">
               <p className="text-xs text-slate-400">Tăng tiến</p>
@@ -471,44 +506,71 @@ export function TodayDashboard({
           </div>
         </div>
 
-        {/* Other Session of Today */}
-        <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1F2937] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
-              {secondaryType === 'morning' ? (
-                <Sun className="w-3.5 h-3.5 text-emerald-400" />
-              ) : (
+        {/* Other session (split mode) or single-session mode info card */}
+        {singleMode ? (
+          <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1F2937] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
                 <Moon className="w-3.5 h-3.5 text-amber-400" />
-              )}
-              <span>
-                {secondaryType === 'morning' ? 'Ca Sáng hôm nay' : 'Ca Tối hôm nay'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{secondarySession.timeWindow}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">~{secondaryEstMin} phút</span>
-            </div>
-            <h3 className="font-display text-2xl font-bold text-slate-100 text-balance">
-              {secondarySession.title}
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              {secondarySession.summary}
-            </p>
-            {isCompletedToday(secondaryType) && (
-              <p className="text-xs font-medium text-emerald-400 pt-1">
-                Đã hoàn thành buổi này hôm nay
+                <span>Chế độ 1 buổi/ngày — buổi tối tổng hợp</span>
+              </div>
+              <h3 className="font-display text-2xl font-bold text-slate-100 text-balance">
+                Đã gộp trọn Ca Sáng + Ca Tối vào một buổi tối
+              </h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Toàn bộ bài bụng phẳng, khối Mặt – Cổ – Dáng, thân trên – core –
+                chân và giãn cơ nằm trong một buổi duy nhất. Muốn quay lại 2 ca
+                Sáng + Tối? Đổi trong Cài đặt — tiến độ cũ vẫn được giữ nguyên.
               </p>
-            )}
+            </div>
+            <button
+              type="button"
+              onClick={onGoToProgress}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Đổi chế độ lịch tập</span>
+              <ChevronRight className="w-4 h-4 text-emerald-400" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onStartSession(todayDayId, secondaryType)}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Play className="w-4 h-4 text-emerald-400" />
-            <span>Tập ca này</span>
-          </button>
-        </div>
+        ) : (
+          <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1F2937] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
+                {secondaryType === 'morning' ? (
+                  <Sun className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>
+                  {secondaryType === 'morning' ? 'Ca Sáng hôm nay' : 'Ca Tối hôm nay'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{secondarySession.timeWindow}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">~{secondaryEstMin} phút</span>
+              </div>
+              <h3 className="font-display text-2xl font-bold text-slate-100 text-balance">
+                {secondarySession.title}
+              </h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {secondarySession.summary}
+              </p>
+              {isCompletedToday(secondaryType) && (
+                <p className="text-xs font-medium text-emerald-400 pt-1">
+                  Đã hoàn thành buổi này hôm nay
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onStartSession(todayDayId, secondaryType)}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Play className="w-4 h-4 text-emerald-400" />
+              <span>Tập ca này</span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Daily Shadow Habits Checklist */}

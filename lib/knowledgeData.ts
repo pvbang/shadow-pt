@@ -13,7 +13,7 @@ export const KNOWLEDGE_CATEGORIES: KnowledgeCategory[] = [
 
 export const DAILY_TIPS: string[] = [
   'Giảm mỡ bụng là cuộc chơi của tổng calo cả ngày — bài tập chỉ chiếm ~20%, đĩa ăn và vận động nền chiếm ~80%.',
-  'Sáng bụng rỗng là thời điểm vàng để hóp bụng chân không: dạ dày trống giúp rút cơ ngang bụng (TVA) sâu hơn hẳn.',
+  'Tập lúc bụng hơi rỗng (sáng bụng đói hoặc cách bữa chiều 60–90 phút trước buổi tối tổng hợp) là thời điểm vàng để hóp bụng chân không rút sâu hơn.',
   'Mỗi hiệp gồng tĩnh hãy gồng tới 90% sức tối đa (RPE 8–9). Gồng hời hợt 50% chỉ tốn thời gian.',
   'Uống đủ 2–2,5 lít nước/ngày. Thiếu nước làm cơ thể giữ muối, bụng trông phình to hơn thực tế.',
   'Sau bữa ăn 10 phút đi bộ nhẹ giúp hạ đường huyết sau ăn và cộng thêm vận động nền (NEAT) đốt mỡ.',
@@ -39,7 +39,7 @@ export const MEAL_PLAN_7_DAYS: MealPlanDay[] = [
     lunch: 'Ức gà áp chảo 150g + cơm gạo lứt 1 chén nhỏ + rau luộc/rau xào ít dầu',
     dinner: 'Cá basa/cá thu hấp 150g + canh rau cải + 1/2 chén cơm hoặc khoai lang 100g',
     snack: 'Sữa chua Hy Lạp không đường 1 hộp + 10 hạt hạnh nhân',
-    note: 'Tập Ca Tối: ăn tối trước 18:00 khoảng 60–90 phút hoặc ăn nhẹ chuối trước tập.',
+    note: 'Tập buổi tối tổng hợp (mặc định): ăn tối trước 18:00 khoảng 60–90 phút hoặc ăn nhẹ chuối trước tập.',
   },
   {
     day: 'Thứ 3',
@@ -63,7 +63,7 @@ export const MEAL_PLAN_7_DAYS: MealPlanDay[] = [
     lunch: 'Thịt gà xé trộn rau + bún gạo 1 bát nhỏ (nước mắm chanh ít đường)',
     dinner: 'Cá thu/cá basa hấp gừng 150g + rau cải xào tỏi + 1/2 chén cơm',
     snack: '1 hộp sữa tươi không đường + 1 quả trứng luộc',
-    note: 'Bữa tối nhẹ trước buổi Ca Tối tăng tải.',
+    note: 'Bữa tối nhẹ trước buổi tối tổng hợp / Ca Tối tăng tải.',
   },
   {
     day: 'Thứ 6',
@@ -206,17 +206,17 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
     quickRules: [
       '1/2 đĩa rau – 1/4 đạm nạc – 1/4 tinh bột chậm, thêm 1 thìa nhỏ chất béo tốt.',
       'Với 63kg: đạm ~100–140g/ngày, nước 2–2,5 lít, năng lượng quanh mức duy trì ~2.000–2.300 kcal (tùy mức vận động).',
-      'Tập sáng xong ăn sáng giàu đạm trong vòng 60–90 phút.',
+      'Tập xong ăn bữa giàu đạm trong vòng 60–90 phút (mặc định buổi tối tổng hợp ăn tối nhẹ; chọn 2 ca thì ăn sáng sau Ca Sáng).',
       'Cắt đường lỏng trước tiên — hiệu quả giảm mỡ bụng nhanh hơn bất kỳ bài tập nào.',
     ],
     sections: [
       {
         heading: 'Khung giờ ăn khớp với lịch tập',
         bullets: [
-          '06:00–08:00 Ca Sáng (bụng rỗng): uống 300ml nước ấm, tập 22–24 phút. Sau tập ăn sáng trong 60–90 phút: 25–35g đạm + tinh bột chậm + rau/trái cây.',
+          '06:00–08:00 Ca Sáng (chỉ khi chọn chế độ 2 ca, bụng rỗng): uống 300ml nước ấm, tập 22–24 phút. Sau tập ăn sáng trong 60–90 phút: 25–35g đạm + tinh bột chậm + rau/trái cây.',
           '12:00–13:00 Bữa trưa: đĩa ăn chuẩn, ăn chậm 15–20 phút, nghỉ 10 phút rồi đi bộ nhẹ.',
-          'Bữa chiều 16:00–17:00 (nếu đói): sữa chua không đường / trứng luộc / trái cây ít ngọt. Tránh ăn quá no sát giờ Ca Tối 18:00 — nếu ăn tối trước tập, cách 60–90 phút và giảm dầu mỡ.',
-          '18:00–20:00 Ca Tối: nếu tập xong mới ăn, ăn nhẹ nhàng (50–70% lượng bữa tối). Nếu tập muộn sau 19:45, bữa sau tập chỉ nên gồm đạm + rau, hạn chế tinh bột nhiều.',
+          'Bữa chiều 16:00–17:00 (nếu đói): sữa chua không đường / trứng luộc / trái cây ít ngọt. Tránh ăn quá no sát giờ tập tối 18:00 — nếu ăn tối trước tập, cách 60–90 phút và giảm dầu mỡ.',
+          '18:00–20:00 Buổi tối tổng hợp (mặc định, ~51–56 phút; Chủ Nhật ~37 phút) hoặc Ca Tối (chế độ 2 ca): nếu tập xong mới ăn, ăn nhẹ nhàng (50–70% lượng bữa tối). Nếu tập muộn sau 19:45, bữa sau tập chỉ nên gồm đạm + rau, hạn chế tinh bột nhiều.',
           'Sau 21:00 không cần ăn khuya; nếu đói cồn cào 1 cốc sữa ấm không đường hoặc 1 hộp sữa chua không đường.',
         ],
       },
@@ -303,7 +303,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
         heading: 'Mức vận động theo tuần',
         bullets: [
           'Mục tiêu tối thiểu: 150 phút vận động cường độ vừa (đi bộ nhanh) hoặc 75 phút mạnh mỗi tuần + 2 buổi tăng cường cơ.',
-          'Với kế hoạch này: 2 buổi/tuần Ca Tối cường độ mạnh hơn + đi bộ hằng ngày là đủ đạt chuẩn.',
+          'Với kế hoạch này: các buổi tối trong tuần (mặc định 1 buổi tổng hợp/ngày) + đi bộ hằng ngày là đủ đạt chuẩn vận động.',
           'Nếu hôm nào ngồi cả ngày: thêm 20 phút đi bộ nhanh sau tối — dễ thực hiện và giúp ngủ sâu hơn.',
         ],
       },
@@ -323,7 +323,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
     ],
     sections: [
       {
-        heading: 'Khởi động Ca Sáng (khoảng 90 giây)',
+        heading: 'Khởi động Ca Sáng khi chọn 2 ca (khoảng 90 giây)',
         bullets: [
           'Xoay cổ chậm 5 vòng mỗi bên, xoay vai 10 vòng ra sau.',
           'Thở bụng 5 nhịp: hít mũi 4 giây phình bụng, thở miệng 6 giây xẹp bụng.',
@@ -331,7 +331,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
         ],
       },
       {
-        heading: 'Khởi động Ca Tối (khoảng 2 phút)',
+        heading: 'Khởi động buổi tối / buổi tổng hợp (khoảng 2 phút)',
         bullets: [
           'Xoay cổ – vai – cổ tay – cổ chân 30 giây mỗi khớp.',
           'Cat-Cow 8 nhịp chậm: hít vào vòm lưng – thở ra ưỡn lưng, thư giãn cột sống.',
@@ -359,7 +359,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
     quickRules: [
       'Vài tuần tới nhai đều ~60/40 ưu tiên bên phải (bên yếu hơn), tránh nhai kẹo cao su một bên.',
       'Nhả cơ cắn + cơ thái dương bên trái lâu gấp đôi bên phải; chỉ kích hoạt nhẹ bên phải, không cắn chặt.',
-      'Mỗi sáng ~11–12 phút khối Mặt – Cổ – Dáng (6 bài) + tối ~3 phút thả lỏng hàm; duy trì 4–12 tuần mới thấy rõ.',
+      'Mỗi ngày ~11–12 phút khối Mặt – Cổ – Dáng (6 bài) — mặc định nằm trong buổi tối tổng hợp, hoặc Ca Sáng nếu chọn 2 ca; duy trì 4–12 tuần mới thấy rõ.',
       'Lệch cắn, đau khớp hàm, há miệng kêu lục khục → đi khám răng hàm mặt/chuyên gia TMJ, đừng tự nắn.',
     ],
     sections: [
@@ -376,7 +376,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
         heading: 'Quy trình dành riêng cho người hay nhai bên trái',
         bullets: [
           'Nhai: trong 4–8 tuần tới chủ động nhai thức ăn bên phải nhiều hơn (~60/40). Không cấm hoàn toàn bên trái, không nhai kẹo cao su một bên.',
-          'Nhả bên trái: mỗi sáng day tròn cơ cắn bên trái 35–40s và cơ thái dương bên trái 25–35s; tối day nhả sâu 40s trước khi ngủ.',
+          'Nhả bên trái: mỗi ngày day tròn cơ cắn bên trái 35–40s và cơ thái dương bên trái 25–35s (mặc định nằm cuối buổi tối tổng hợp; chọn 2 ca thì làm ở Ca Sáng); tối day nhả sâu 40s trước khi ngủ.',
           'Kích hoạt bên phải: nâng gò má bên phải 6–8 nhịp giữ 4–5s (không nheo mắt), xoa ấm thái dương và mở–ngậm hàm chậm 20–30% lực, tuyệt đối không cắn chặt.',
           'Tư thế: đặt lưỡi áp vòm miệng, môi khép, thở mũi; nằm ngửa khi ngủ; không chống cằm và không nghiêng đầu về một bên khi dùng điện thoại.',
           'Theo dõi: chụp ảnh mặt thẳng và nghiêng mỗi 2 tuần cùng ánh sáng; đánh giá khi thả lỏng cơ miệng chứ không phải lúc gồng cười.',
@@ -394,8 +394,8 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       {
         heading: 'Lịch hằng ngày đã tích hợp trong app',
         bullets: [
-          'Ca Sáng (mỗi ngày): Combo Cân Bằng Hàm – Má – Cổ (4 hiệp) → Xoa ấm & kích hoạt cơ thái dương → Chin Tuck tựa tường (cổ rùa) → Wall Angel (dáng đứng) → Thư giãn mắt → Thở mũi – khép môi – lưỡi vòm miệng.',
-          'Ca Tối: Thứ 4/Thứ 7 thêm giãn cơ ngực khung cửa (sửa vai gù) và nhả hàm TMJ; Thứ 3/Thứ 6 thêm giãn cơ gập hông (chỉnh dáng đứng); Chủ Nhật combo chuyên sâu 5 hiệp.',
+          'Mặc định (1 buổi tối tổng hợp): khối Mặt – Cổ – Dáng 6 bài nằm cuối buổi tối, gồm Combo Cân Bằng Hàm – Má – Cổ (4 hiệp; Chủ Nhật bản chuyên sâu 5 hiệp) → Xoa ấm & kích hoạt cơ thái dương → Chin Tuck tựa tường (cổ rùa) → Wall Angel (dáng đứng) → Thư giãn mắt → Thở mũi – khép môi – lưỡi vòm miệng.',
+          'Nếu chọn 2 ca: khối Mặt – Cổ – Dáng nằm ở Ca Sáng; Ca Tối Thứ 4/Thứ 7 thêm giãn cơ ngực khung cửa (sửa vai gù) và nhả hàm TMJ; Thứ 3/Thứ 6 thêm giãn cơ gập hông (chỉnh dáng đứng). Ở chế độ gộp, toàn bộ các bài này vẫn có đủ trong một buổi tối.',
           'Ban ngày: checklist thói quen nhắc nhai 60/40, không cắn chặt/chống cằm, lưỡi vòm miệng – thở mũi, cứ 45–60 phút làm 10 chin tuck.',
           'Khi ngủ: nằm ngửa, gối thấp vừa, hàm hở nhẹ 2mm; nếu nghiến răng nhiều hãy hỏi nha sĩ về máng bảo vệ.',
         ],
@@ -471,7 +471,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       'Cổ rùa (forward head) không chỉ gây đau mỏi cổ mà còn làm mặt kém sắc, nọng cằm hơn. Bộ 4 bài trong app + thói quen mỗi giờ sửa được gốc rễ.',
     readMinutes: 5,
     quickRules: [
-      'Mỗi ngày: Chin Tuck tựa tường 3×20s + Wall Angel 2 hiệp; tối/ngày phụ giãn ngực & cơ gập hông.',
+      'Mỗi ngày: Chin Tuck tựa tường 3×20s + Wall Angel 2 hiệp (mặc định trong buổi tối tổng hợp); kèm giãn ngực & cơ gập hông theo ngày.',
       'Cứ 45–60 phút ngồi: đứng lên vươn vai 1–2 phút + 10 chin tuck nhanh.',
       'Điện thoại/màn hình ngang tầm mắt (1/3 trên màn hình), khuỷu ~90°, chân chạm đất; không nằm ngửa xem điện thoại bằng cổ gập.',
       'Kiên trì 8–12 tuần mới thấy ảnh nghiêng khác rõ; tê tay, đau lan vai → đi khám.',
@@ -488,8 +488,8 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       {
         heading: 'Bộ 4 bài đã có trong lịch app',
         bullets: [
-          'Chin Tuck tựa tường: kéo thẳng cơ gấp cổ sâu, giảm cơ gáy co — 3 hiệp × 20 giây mỗi sáng; làm thêm 10 nhịp nhanh mỗi giờ ngồi.',
-          'Wall Angel: mở ngực, kích hoạt cơ thang giữa/dưới và vai sau — 2 hiệp × 5–6 nhịp chậm mỗi sáng; nếu tay rời tường nhiều hãy lùi chân ra xa hơn.',
+          'Chin Tuck tựa tường: kéo thẳng cơ gấp cổ sâu, giảm cơ gáy co — 3 hiệp × 20 giây mỗi ngày (mặc định trong buổi tối tổng hợp hoặc Ca Sáng nếu chọn 2 ca); làm thêm 10 nhịp nhanh mỗi giờ ngồi.',
+          'Wall Angel: mở ngực, kích hoạt cơ thang giữa/dưới và vai sau — 2 hiệp × 5–6 nhịp chậm mỗi ngày (cùng khối Mặt – Cổ – Dáng); nếu tay rời tường nhiều hãy lùi chân ra xa hơn.',
           'Giãn cơ ngực khung cửa (Thứ 4/Thứ 7 tối): 40 giây mỗi bên, cuộn nhẹ bụng tránh ưỡn lưng.',
           'Giãn cơ gập hông (Thứ 3/Thứ 6 tối): 40 giây mỗi bên, siết mông bên quỳ trước khi đưa hông ra trước — sửa dáng đứng võng lưng.',
         ],
@@ -583,7 +583,8 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       'Đây là "luật chơi" được app tự động áp dụng trong Lịch 30 ngày: khi nào nghỉ, khi nào tập bù, khi nào bỏ qua để không kiệt sức.',
     readMinutes: 5,
     quickRules: [
-      'Chủ Nhật là ngày phục hồi chủ động — Ca Tối có thể nghỉ hoàn toàn, không cần bù.',
+      'Mặc định app gộp 1 buổi tối tổng hợp/ngày (Sáng + Tối); có thể đổi sang 2 ca Sáng + Tối trong Tiến độ & Cài đặt.',
+      'Chủ Nhật là ngày phục hồi chủ động — buổi tối tổng hợp có thể nghỉ hoàn toàn, không cần bù.',
       'Lỡ 1 buổi: tập bù trong vòng 48 giờ, KHÔNG bao giờ tập dồn 2 buổi nặng liền nhau.',
       'Lỡ ≥3 ngày: bỏ phần cũ, quay lại đúng lịch hôm nay và giảm tăng tiến về 0 trong 2 tuần.',
     ],
@@ -591,17 +592,17 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       {
         heading: 'Ngày nào nghỉ?',
         bullets: [
-          'Chủ Nhật = ngày phục hồi chủ động: Ca Sáng chỉ Vacuum nhẹ + lệch mặt; Ca Tối là RKC Max Hold Test + giãn cơ + nhả hàm. Buổi tối này có thể nghỉ hoàn toàn mà không bị tính là bỏ lỡ.',
+          'Chủ Nhật = ngày phục hồi chủ động. Ở chế độ mặc định (1 buổi tối tổng hợp), buổi Chủ Nhật gồm RKC Max Hold Test + giãn cơ toàn thân + khối Mặt – Cổ – Dáng chuyên sâu và có thể nghỉ hoàn toàn mà không bị tính là bỏ lỡ. Ở chế độ 2 ca: Ca Sáng nhẹ (Vacuum + Mặt – Cổ – Dáng) là buổi chính, Ca Tối phục hồi là tùy chọn nghỉ.',
           'Nếu sau 48 giờ vẫn đau mỏi cơ nhiều, hoặc đang sốt/đau khớp: nghỉ thêm 1 ngày, chỉ thở bụng và giãn nhẹ. Sức khỏe đứng trước streak.',
           'Mỗi 4 tuần có thể làm 1 tuần nhẹ (deload): giữ nguyên bài nhưng không tăng tiến, hoặc giảm về mức chuẩn +0s.',
-          'Ca Sáng 22–24 phút, Ca Tối 30–35 phút (Chủ Nhật tối phục hồi ~19 phút): nếu hôm nào quá bận, ưu tiên Ca Sáng (đốt mỡ bụng + mặt – dáng) và chỉ làm phần chính của Ca Tối — một buổi 10 phút vẫn tốt hơn bỏ hẳn.',
+          'Thời lượng: mặc định 1 buổi tối tổng hợp ~51–56 phút (Chủ Nhật phục hồi ~37 phút). Nếu chọn 2 ca: Ca Sáng 22–24 phút + Ca Tối 30–35 phút (Chủ Nhật tối ~19 phút). Hôm nào quá bận, làm phần chính (thân trên + core + Mặt – Cổ – Dáng) — một buổi 10 phút vẫn tốt hơn bỏ hẳn.',
         ],
       },
       {
         heading: 'Quy tắc tập bù chi tiết',
         bullets: [
-          'Lỡ Ca Sáng: tập bù ngay trong ngày (trước 12:00 nếu được) hoặc gộp đầu Ca Tối cùng ngày bằng cách chạy Ca Sáng trước rồi nghỉ 5 phút mới vào Ca Tối. Không bù sang quá 48 giờ.',
-          'Lỡ Ca Tối: chạy bù vào Ca Tối hôm sau TRƯỚC buổi chính nếu bạn thấy khỏe (hoặc sáng hôm sau nếu rảnh). Nếu lỡ 2 buổi tối liên tiếp → bỏ buổi cũ, chỉ tập buổi của ngày hôm nay.',
+          'Mặc định 1 buổi tối tổng hợp: lỡ buổi nào thì chạy bù vào đầu buổi tối hôm nay (nếu khỏe) hoặc buổi tối hôm sau; quá 48 giờ thì bỏ qua, không dồn tập. Nếu lỡ 2 buổi liên tiếp → bỏ buổi cũ, chỉ tập đúng buổi của ngày hôm nay.',
+          'Nếu chọn 2 ca — lỡ Ca Sáng: tập bù ngay trong ngày (trước 12:00 nếu được) hoặc gộp đầu Ca Tối cùng ngày bằng cách chạy Ca Sáng trước rồi nghỉ 5 phút mới vào Ca Tối; không bù sang quá 48 giờ. Lỡ Ca Tối: chạy bù vào Ca Tối hôm sau TRƯỚC buổi chính nếu khỏe (hoặc sáng hôm sau nếu rảnh); lỡ 2 buổi tối liên tiếp thì bỏ buổi cũ.',
           'Lỡ 3–4 ngày liên tục: không dồn tập bù. Bỏ phần đã lỡ, quay lại đúng lịch hôm nay, đặt Tăng tiến về +0s trong 2 tuần đầu để cơ làm quen lại.',
           'Lỡ Chủ Nhật (phục hồi): không cần bù — cứ bắt đầu tuần mới bình thường.',
           'Trong app: mục Lộ trình → Lịch 30 ngày. Buổi bị lỡ trong 48 giờ hiện nút "Tập bù"; hoàn thành xong sẽ được tính công vào đúng ngày bị lỡ (và không bị tính đúp với buổi hôm nay).',
@@ -705,11 +706,11 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
     category: 'Lộ trình 12 tháng',
     title: 'Lộ trình 12 tháng 2027: từ 169cm – 63kg đến thân hình 6 múi khỏe đẹp',
     summary:
-      'Kế hoạch năm cho người gầy nhưng hơi mềm bụng: tái tạo thân hình (tăng cơ – giảm mỡ) bằng đúng 2 khung giờ tập trong app + đi bộ + ăn đủ đạm, không cần phòng gym.',
+      'Kế hoạch năm cho người gầy nhưng hơi mềm bụng: tái tạo thân hình (tăng cơ – giảm mỡ) bằng đúng 1 buổi tối tổng hợp mỗi ngày trong app (hoặc 2 ca nếu bạn chọn) + đi bộ + ăn đủ đạm, không cần phòng gym.',
     readMinutes: 8,
     quickRules: [
       'Mục tiêu là tái tạo: giữ cân quanh 60–62kg, giảm vòng bụng 4–7cm, tăng cơ ở ngực – xô – vai – tay – chân, đồng thời cân mặt – thẳng cổ – đẹp dáng.',
-      'Chỉ cần 2 khung giờ trong app (22–24 phút sáng + 30–35 phút tối) + 20–30 phút đi bộ + ngủ 7–8 tiếng + ~120g đạm/ngày.',
+      'Chỉ cần 1 buổi tối tổng hợp trong app (~51–56 phút; hoặc 2 ca 22–24 phút sáng + 30–35 phút tối nếu chọn) + 20–30 phút đi bộ + ngủ 7–8 tiếng + ~120g đạm/ngày.',
       'Mỗi 4–6 tuần có 1 tuần nhẹ (deload); đau nhói khớp thì dừng – không cố.',
       '6 múi là kết quả của mỡ thấp (~12–14%) + cơ bụng dày: cần 6–10 tháng kiên trì, không phải vài tuần.',
     ],
@@ -720,7 +721,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
           'Cân nặng đã chuẩn — không cần giảm cân mạnh. Vấn đề chỉ là tỷ lệ cơ/mỡ: ngực – xô – vai – tay còn mỏng nên mỡ bụng "hơi bép" trông rõ hơn.',
           'Chiến lược đúng: tái tạo thân hình — ăn đủ đạm (~100–140g/ngày, mục tiêu ngọt ~120g), năng lượng quanh mức duy trì 2.000–2.300 kcal, tập sức mạnh tại nhà và đi bộ nhiều hơn.',
           'Vòng bụng là thước đo chính (mục tiêu dưới 80–82cm; ngưỡng nguy cơ theo chiều cao là 84,5cm). Cân nặng có thể đứng yên 2–4 tuần khi cơ tăng bù mỡ giảm — bình thường.',
-          '"Nỗ lực tối thiểu" = chỉ làm những việc hiệu quả nhất: đúng 2 buổi theo app (22–24 phút sáng gồm Mặt – Cổ – Dáng, 30–35 phút tối), đi bộ 20–30 phút, ngủ đủ, không bỏ buổi vì lỡ vài ngày (theo quy tắc tập bù). Không cần thêm bài khác.',
+          '"Nỗ lực tối thiểu" = chỉ làm những việc hiệu quả nhất: đúng 1 buổi tối tổng hợp mỗi ngày (hoặc 2 ca nếu thích: 22–24 phút sáng gồm Mặt – Cổ – Dáng, 30–35 phút tối), đi bộ 20–30 phút, ngủ đủ, không bỏ buổi vì lỡ vài ngày (theo quy tắc tập bù). Không cần thêm bài khác.',
           'Mặt – Cổ – Dáng là phần thưởng cộng dồn mỗi ngày: nhai đều ~60/40 ưu tiên bên phải, nhả cơ hàm – thái dương bên trái, chin tuck + wall angel + thở mũi – lưỡi vòm miệng. Sau 12 tháng bạn có cả thân hình 6 múi lẫn khuôn mặt cân và dáng đứng thẳng.',
         ],
       },
@@ -730,7 +731,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
           'Trọng tâm: học kỹ thuật sạch, tạo thói quen, cảm nhận đúng cơ gồng. Giữ Tăng tiến +0s trong 2 tuần đầu, sau đó +5s khi thấy nhẹ (RPE ≤7).',
           'Mốc sức mạnh cần đạt: RKC Plank 45–60 giây; Tempo Push-Up 6–8 nhịp sạch; Towel Row 8–10 nhịp có cảm nhận cơ xô; Split Squat 8–10 nhịp mỗi chân; Side Plank 20–25 giây/bên.',
           'Vận động & ăn: đi bộ nhanh 20–25 phút/ngày (mục tiêu 7.000–8.000 bước), đạm 100–120g/ngày, nước 2–2,5 lít, ngủ 7–8 tiếng.',
-          'Mặt – dáng (tháng 1–2): tập đủ khối Mặt – Cổ – Dáng mỗi sáng, kiểm tra Cài đặt đang chọn “Bên Trái”; ngủ đủ, bớt mặn buổi tối; chụp ảnh mặt thẳng – nghiêng mỗi 2 tuần. Kỳ vọng: cổ đỡ rùa hơn khi ngồi, bớt mỏi cổ vai, mặt đỡ phù và cân hơn khi cười.',
+          'Mặt – dáng (tháng 1–2): tập đủ khối Mặt – Cổ – Dáng hằng ngày (mặc định nằm cuối buổi tối tổng hợp), kiểm tra Cài đặt đang chọn “Bên Trái”; ngủ đủ, bớt mặn buổi tối; chụp ảnh mặt thẳng – nghiêng mỗi 2 tuần. Kỳ vọng: cổ đỡ rùa hơn khi ngồi, bớt mỏi cổ vai, mặt đỡ phù và cân hơn khi cười.',
           'Kỳ vọng cuối tháng 2: vòng bụng giảm 3–5cm; người khỏe hơn, tay – ngực – vai săn rõ; cân nặng 60,5–62,5kg; bụng phẳng hơn rõ khi đứng thẳng; cổ – vai thẳng hơn trong ảnh nghiêng.',
         ],
       },
@@ -741,7 +742,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
           'Vai rộng & lõi: Self-Resisted Lateral Raise tăng lên 20–25 giây/bên; Pseudo-Planche Lean +5s mỗi 1–2 tuần tới trần 40–45 giây; Side Plank 35–40 giây/bên; V-Sit 35–40 giây.',
           'Nguyên tắc tăng tiến: mỗi 1–2 tuần chỉ nâng 1 thứ (số nhịp, thời gian giữ, độ khó đòn bẩy). Sau 4–6 tuần làm 1 tuần deload: giảm 1/3 số hiệp, Tăng tiến về +0s.',
           'Vận động & ăn: 8.000–10.000 bước/ngày; giữ đạm 110–130g; nếu vòng bụng đứng yên 2 tuần liên tiếp, giảm nhẹ 200–300 kcal (bớt tinh bột bữa tối, không bỏ đạm).',
-          'Mặt – dáng (tháng 3–5): duy trì nhai 60/40 ưu tiên bên phải tới khi thành phản xạ; giữ khối Mặt – Cổ – Dáng hằng ngày + giãn ngực/giãn cơ gập hông buổi tối; tăng chin tuck lên 25–30 giây nếu dễ. Kỳ vọng: cổ rùa cải thiện rõ trong ảnh nghiêng, mặt đỡ lệch hơn, vùng thái dương mềm và no hơn khi ngủ đủ – ăn đủ đạm.',
+          'Mặt – dáng (tháng 3–5): duy trì nhai 60/40 ưu tiên bên phải tới khi thành phản xạ; giữ khối Mặt – Cổ – Dáng hằng ngày + giãn ngực/giãn cơ gập hông (đã gộp sẵn trong buổi tối tổng hợp mặc định); tăng chin tuck lên 25–30 giây nếu dễ. Kỳ vọng: cổ rùa cải thiện rõ trong ảnh nghiêng, mặt đỡ lệch hơn, vùng thái dương mềm và no hơn khi ngủ đủ – ăn đủ đạm.',
           'Kỳ vọng cuối tháng 5: cân 60–62kg; vòng bụng giảm tổng 5–7cm; vai – xô – tay rõ nét khi mặc áo; bụng trên bắt đầu lộ nét khi siết nhẹ dưới ánh sáng tốt; dáng đứng cao và mở hơn.',
         ],
       },
@@ -758,7 +759,7 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       {
         heading: 'Giai đoạn 4 — Tháng 10–12 (10/2027 – 12/2027): Duy trì & đỉnh cao cuối năm',
         bullets: [
-          'Mục tiêu: giữ thành quả, siết nhẹ nếu còn mỡ thừa, không để tăng cân lại trong mùa lễ hội. Ăn về quanh mức duy trì (khoảng 2.100–2.300 kcal, đạm 120g), giữ 2 khung giờ tập và 9.000–10.000 bước.',
+          'Mục tiêu: giữ thành quả, siết nhẹ nếu còn mỡ thừa, không để tăng cân lại trong mùa lễ hội. Ăn về quanh mức duy trì (khoảng 2.100–2.300 kcal, đạm 120g), giữ buổi tập mỗi ngày và 9.000–10.000 bước.',
           'Nếu cần "mini-cut" 2–3 tuần trước cuối năm: thâm hụt 300–400 kcal, giữ nguyên cường độ tập, không cắt đạm; sau đó quay lại duy trì.',
           'Duy trì sức mạnh chuẩn: RKC Plank 75–90 giây, Tempo/Decline Push-Up 12–15 nhịp, Towel Row 15+ nhịp, Split Squat 12 nhịp mỗi chân, V-Sit 40–45 giây.',
           'Duy trì Mặt – Cổ – Dáng hằng ngày để không tái cổ rùa hay quay lại nhai lệch; tiếp tục nằm ngửa, thở mũi, không cắn chặt răng.',
@@ -777,9 +778,9 @@ export const KNOWLEDGE_ARTICLES: KnowledgeArticle[] = [
       {
         heading: 'Ngày bận rộn, mệt hoặc chỉ có 25 phút',
         bullets: [
-          'Ưu tiên tuyệt đối: Ca Sáng (22–24 phút, đã gồm Mặt – Cổ – Dáng) + đi bộ nhanh 15–20 phút. Đây là "liều tối thiểu" giữ chuỗi ngày và giữ bụng phẳng.',
-          'Nếu chỉ tập tối được 15 phút: Tempo Push-Up 2 hiệp + Towel Row 2 hiệp + Split Squat 2 hiệp + Kegel 2 hiệp, bỏ bài phụ. Không cần tập bù dồn ngày hôm sau.',
-          'Chủ Nhật có quyền nghỉ hoàn toàn Ca Tối nếu mệt — không tính bỏ lỡ.',
+          'Mặc định (1 buổi tối tổng hợp): nếu tối quá bận, làm "liều tối thiểu" 15–20 phút: Tempo Push-Up 2 hiệp + Towel Row 2 hiệp + Split Squat 2 hiệp + khối Mặt – Cổ – Dáng rút gọn (combo hàm + chin tuck + wall angel + thở mũi). Đây là phần giữ chuỗi ngày và giữ bụng phẳng.',
+          'Nếu chọn 2 ca: ưu tiên Ca Sáng (22–24 phút, đã gồm Mặt – Cổ – Dáng) + đi bộ nhanh 15–20 phút; tối chỉ làm phần chính (Tempo Push-Up 2 hiệp + Towel Row 2 hiệp + Split Squat 2 hiệp + Kegel 2 hiệp). Không cần tập bù dồn ngày hôm sau.',
+          'Chủ Nhật có quyền nghỉ hoàn toàn buổi tổng hợp (hoặc Ca Tối ở chế độ 2 ca) nếu mệt — không tính bỏ lỡ.',
           'Quy tắc vàng: duy trì 80% trong 6–10 tháng quan trọng hơn 100% trong 3 tuần rồi bỏ. Hãy để lộ trình vừa sức đến mức bạn thấy "dễ duy trì" mỗi ngày.',
         ],
       },

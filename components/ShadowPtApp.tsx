@@ -16,6 +16,7 @@ import type {
   ExerciseItem,
   FacialTightSide,
   NavTab,
+  ScheduleMode,
   SessionType,
   ShadowPtState,
 } from '@/lib/types';
@@ -30,6 +31,7 @@ import {
   getTodayDayId,
   upsertCompletedSession,
 } from '@/lib/scheduleLogic';
+import { logSatisfiesSession } from '@/lib/progressCalendar';
 import { TodayDashboard } from './TodayDashboard';
 import { WorkoutPlayer } from './WorkoutPlayer';
 import { ScheduleRoadmap } from './ScheduleRoadmap';
@@ -78,7 +80,9 @@ export function ShadowPtApp() {
           : { ...loaded, programStartDate: todayKey }
       );
       setPlayerDayId(getTodayDayId());
-      setPlayerSessionType(getTimeAwareContext().highlightedSession);
+      setPlayerSessionType(
+        getTimeAwareContext(new Date(), loaded.scheduleMode).highlightedSession
+      );
       setPlayerTargetDate(null);
       setHydrated(true);
     });
@@ -175,6 +179,15 @@ export function ShadowPtApp() {
     setAppState((prev) => ({ ...prev, facialTightSide: side }));
   }, []);
 
+  const handleUpdateScheduleMode = useCallback((mode: ScheduleMode) => {
+    setAppState((prev) => ({ ...prev, scheduleMode: mode }));
+    setPlayerDayId(getTodayDayId());
+    setPlayerSessionType(
+      getTimeAwareContext(new Date(), mode).highlightedSession
+    );
+    setPlayerTargetDate(null);
+  }, []);
+
   const handleUpdateOverload = useCallback((bonusSeconds: number) => {
     setAppState((prev) => ({
       ...prev,
@@ -217,6 +230,9 @@ export function ShadowPtApp() {
 
   const handleImportState = useCallback((imported: ShadowPtState) => {
     setAppState(imported);
+    setPlayerSessionType(
+      getTimeAwareContext(new Date(), imported.scheduleMode).highlightedSession
+    );
   }, []);
 
   const handleUpdateProfile = useCallback(
@@ -247,7 +263,7 @@ export function ShadowPtApp() {
         const existing = prev.completedSessions.find(
           (s) =>
             (s.forDate ?? s.date) === effectiveDate &&
-            s.sessionType === sessionType
+            logSatisfiesSession(s, sessionType, prev.scheduleMode)
         );
         return {
           ...prev,
@@ -263,6 +279,7 @@ export function ShadowPtApp() {
               : {}),
             dayId,
             sessionType,
+            scheduleMode: prev.scheduleMode,
             completedAt: new Date().toISOString(),
             totalSeconds,
             overloadBonus: prev.overloadBonusSeconds,
@@ -332,8 +349,17 @@ export function ShadowPtApp() {
 
         <div className="px-6 py-5 border-t border-[#1F2937] space-y-1 text-xs text-slate-400">
           <p className="font-semibold text-slate-300">Khung giờ rảnh mỗi ngày</p>
-          <p className="tabular-nums">Ca Sáng: 06:00 – 08:00</p>
-          <p className="tabular-nums">Ca Tối: 18:00 – 20:00</p>
+          {appState.scheduleMode === 'single' ? (
+            <>
+              <p className="tabular-nums">Buổi tối tổng hợp: 18:00 – 20:00</p>
+              <p className="text-slate-500">1 buổi/ngày (Sáng + Tối gộp)</p>
+            </>
+          ) : (
+            <>
+              <p className="tabular-nums">Ca Sáng: 06:00 – 08:00</p>
+              <p className="tabular-nums">Ca Tối: 18:00 – 20:00</p>
+            </>
+          )}
         </div>
       </aside>
 
@@ -377,7 +403,7 @@ export function ShadowPtApp() {
 
               {activeTab === 'workout' && (
                 <WorkoutPlayer
-                  key={`${playerDayId}-${playerSessionType}-${playerTargetDate ?? 'today'}-${appState.facialTightSide}-${appState.overloadBonusSeconds}`}
+                  key={`${playerDayId}-${playerSessionType}-${playerTargetDate ?? 'today'}-${appState.scheduleMode}-${appState.facialTightSide}-${appState.overloadBonusSeconds}`}
                   selectedDayId={playerDayId}
                   selectedSessionType={playerSessionType}
                   targetDateKey={playerTargetDate}
@@ -407,6 +433,7 @@ export function ShadowPtApp() {
               {activeTab === 'progress' && (
                 <ProgressSettings
                   appState={appState}
+                  onUpdateScheduleMode={handleUpdateScheduleMode}
                   onUpdateFacialSide={handleUpdateFacialSide}
                   onUpdateOverload={handleUpdateOverload}
                   onAddBodyMetric={handleAddBodyMetric}

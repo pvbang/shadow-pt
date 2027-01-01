@@ -29,6 +29,8 @@ import {
   getDateKey,
   getDayPlan,
   getPersonalizedExercise,
+  getSessionPlan,
+  getTimeAwareContext,
   getTodayDayId,
 } from '@/lib/scheduleLogic';
 import { extractYoutubeVideoId } from '@/lib/youtube';
@@ -59,13 +61,21 @@ export function ScheduleRoadmap({
   const activeDayId = selectedDayOverride ?? todayId;
   const setActiveDayId = (day: DayId) => setSelectedDayOverride(day);
 
-  const [activeSessionType, setActiveSessionType] =
-    useState<SessionType>('morning');
+  const scheduleMode = appState.scheduleMode;
+  const singleMode = scheduleMode === 'single';
+  const [activeSessionOverride, setActiveSessionOverride] =
+    useState<SessionType | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
 
+  const timeHighlighted: SessionType =
+    nowMs !== null
+      ? getTimeAwareContext(new Date(nowMs), 'split').highlightedSession
+      : 'morning';
+  const effectiveSessionType: SessionType = singleMode
+    ? 'evening'
+    : activeSessionOverride ?? timeHighlighted;
   const dayPlan = getDayPlan(activeDayId);
-  const session =
-    activeSessionType === 'morning' ? dayPlan.morning : dayPlan.evening;
+  const session = getSessionPlan(activeDayId, effectiveSessionType, scheduleMode);
 
   const estMinutes = estimateSessionMinutes(
     session,
@@ -84,12 +94,27 @@ export function ScheduleRoadmap({
           Lộ Trình 7 Ngày &amp; Lịch 30 Ngày
         </h1>
         <p className="text-sm text-slate-400 leading-relaxed max-w-3xl">
-          Mỗi ngày gồm Ca Sáng (06:00–08:00, ~22–24 phút) tập bụng đói + core
-          + khối Mặt – Cổ – Dáng (cân hàm – thái dương, chin tuck chữa cổ rùa,
-          wall angel, thư giãn mắt – thở mũi – khép môi) và Ca Tối
-          (18:00–20:00, ~30–35 phút; Chủ Nhật phục hồi ~19 phút) kết hợp gồng tĩnh với bài động có tempo
-          (chống đẩy chậm, kéo khăn trượt sàn, split squat) + core kiểm soát +
-          giãn ngực / giãn cơ gập hông. Chủ Nhật là ngày phục hồi chủ động.
+          {singleMode ? (
+            <>
+              Mặc định <strong className="text-slate-200">1 buổi/ngày vào buổi tối</strong>{' '}
+              (18:00–20:00): gộp trọn Ca Sáng (bụng phẳng + core + khối Mặt – Cổ –
+              Dáng) và Ca Tối (gồng tĩnh + bài động tempo, core kiểm soát, chân –
+              mông, giãn ngực / giãn cơ gập hông) thành một buổi duy nhất (~51–56
+              phút; Chủ Nhật phục hồi chủ động ~37 phút). Muốn tách 2 ca Sáng + Tối?
+              Đổi trong Tiến độ &amp; Cài đặt.
+            </>
+          ) : (
+            <>
+              Đang dùng chế độ 2 ca/ngày: Ca Sáng (06:00–08:00, ~22–24 phút) tập
+              bụng đói + core + khối Mặt – Cổ – Dáng (cân hàm – thái dương, chin
+              tuck chữa cổ rùa, wall angel, thư giãn mắt – thở mũi – khép môi) và
+              Ca Tối (18:00–20:00, ~30–35 phút; Chủ Nhật phục hồi ~19 phút) kết
+              hợp gồng tĩnh với bài động có tempo (chống đẩy chậm, kéo khăn trượt
+              sàn, split squat) + core kiểm soát + giãn ngực / giãn cơ gập hông.
+              Chủ Nhật là ngày phục hồi chủ động. Mặc định app gộp 1 buổi tối tổng
+              hợp — đổi trong Tiến độ &amp; Cài đặt.
+            </>
+          )}
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-400">
           <span className="inline-flex items-center gap-1.5">
@@ -169,40 +194,47 @@ export function ScheduleRoadmap({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div
-            className="inline-flex p-1 rounded-xl bg-[#090D16] border border-[#1F2937]"
-            role="group"
-            aria-label="Chọn ca tập trong ngày"
-          >
-            <button
-              type="button"
-              onClick={() => setActiveSessionType('morning')}
-              className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                activeSessionType === 'morning'
-                  ? 'bg-emerald-500 text-[#090D16]'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <Sun className="w-4 h-4" />
-              <span>Ca Sáng</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSessionType('evening')}
-              className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                activeSessionType === 'evening'
-                  ? 'bg-amber-500 text-[#090D16]'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
+          {singleMode ? (
+            <div className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/35 text-amber-200 text-xs font-semibold whitespace-nowrap">
               <Moon className="w-4 h-4" />
-              <span>Ca Tối</span>
-            </button>
-          </div>
+              <span>Buổi tối tổng hợp (Sáng + Tối)</span>
+            </div>
+          ) : (
+            <div
+              className="inline-flex p-1 rounded-xl bg-[#090D16] border border-[#1F2937]"
+              role="group"
+              aria-label="Chọn ca tập trong ngày"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveSessionOverride('morning')}
+                className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  effectiveSessionType === 'morning'
+                    ? 'bg-emerald-500 text-[#090D16]'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                <Sun className="w-4 h-4" />
+                <span>Ca Sáng</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSessionOverride('evening')}
+                className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  effectiveSessionType === 'evening'
+                    ? 'bg-amber-500 text-[#090D16]'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                <Moon className="w-4 h-4" />
+                <span>Ca Tối</span>
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
-            onClick={() => onStartSession(activeDayId, activeSessionType)}
+            onClick={() => onStartSession(activeDayId, effectiveSessionType)}
             className="min-h-[48px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-bold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current" />
@@ -228,7 +260,7 @@ export function ScheduleRoadmap({
         <div className="space-y-2">
           <p className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
             <Wind className="w-3.5 h-3.5" />
-            <span>Khởi động ({activeSessionType === 'morning' ? '~90 giây' : '~2 phút'}) — làm trước khi bấm tập</span>
+            <span>Khởi động ({session.type === 'morning' ? '~90 giây' : '~2 phút'}) — làm trước khi bấm tập</span>
           </p>
           <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
             {session.warmup.map((item, idx) => (
@@ -244,7 +276,7 @@ export function ScheduleRoadmap({
         <div className="space-y-2">
           <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
             <Wind className="w-3.5 h-3.5" />
-            <span>Hạ nhiệt ({activeSessionType === 'morning' ? '~60 giây' : '~2 phút'}) — sau buổi tập</span>
+            <span>Hạ nhiệt ({session.type === 'morning' ? '~60 giây' : '~2 phút'}) — sau buổi tập</span>
           </p>
           <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
             {session.cooldown.map((item, idx) => (
@@ -267,7 +299,7 @@ export function ScheduleRoadmap({
             appState.facialTightSide,
             appState.overloadBonusSeconds
           );
-          const cardKey = `${activeDayId}-${activeSessionType}-${ex.id}-${idx}`;
+          const cardKey = `${activeDayId}-${effectiveSessionType}-${ex.id}-${idx}`;
           const isExpanded = expandedSteps[cardKey] ?? idx === 0;
           const customVideoId = extractYoutubeVideoId(
             appState.customYoutubeUrls[ex.id] ?? ''

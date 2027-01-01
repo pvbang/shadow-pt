@@ -37,6 +37,7 @@ import {
   formatTimerMmSs,
   getDateKey,
   getDayPlan,
+  getSessionPlan,
 } from '@/lib/scheduleLogic';
 import { formatDayMonth } from '@/lib/progressCalendar';
 import {
@@ -92,8 +93,12 @@ export function WorkoutPlayer({
   onBackToToday,
 }: WorkoutPlayerProps) {
   const dayPlan = getDayPlan(selectedDayId);
-  const session =
-    selectedSessionType === 'morning' ? dayPlan.morning : dayPlan.evening;
+  const scheduleMode = appState.scheduleMode;
+  const singleMode = scheduleMode === 'single';
+  const effectiveSessionType: SessionType = singleMode
+    ? 'evening'
+    : selectedSessionType;
+  const session = getSessionPlan(selectedDayId, effectiveSessionType, scheduleMode);
 
   const todayKey = getDateKey(new Date());
   const isMakeupSession = Boolean(targetDateKey && targetDateKey < todayKey);
@@ -187,7 +192,7 @@ export function WorkoutPlayer({
       hasLoggedCompletionRef.current = true;
       onSessionCompleted(
         selectedDayId,
-        selectedSessionType,
+        effectiveSessionType,
         engine.elapsedWorkoutSeconds,
         targetDateKey ?? undefined
       );
@@ -197,7 +202,7 @@ export function WorkoutPlayer({
     engine.elapsedWorkoutSeconds,
     onSessionCompleted,
     selectedDayId,
-    selectedSessionType,
+    effectiveSessionType,
     targetDateKey,
   ]);
 
@@ -365,36 +370,43 @@ export function WorkoutPlayer({
             ))}
           </select>
 
-          <div
-            className="inline-flex p-1 rounded-xl bg-[#111827] border border-[#1F2937]"
-            role="group"
-            aria-label="Chọn ca tập"
-          >
-            <button
-              type="button"
-              onClick={() => onSelectSession(selectedDayId, 'morning')}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                selectedSessionType === 'morning'
-                  ? 'bg-emerald-500 text-[#090D16]'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5" />
-              <span>Ca Sáng</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectSession(selectedDayId, 'evening')}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                selectedSessionType === 'evening'
-                  ? 'bg-amber-500 text-[#090D16]'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
+          {singleMode ? (
+            <div className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-amber-200 text-xs font-semibold whitespace-nowrap">
               <Moon className="w-3.5 h-3.5" />
-              <span>Ca Tối</span>
-            </button>
-          </div>
+              <span>Buổi tối tổng hợp (Sáng + Tối)</span>
+            </div>
+          ) : (
+            <div
+              className="inline-flex p-1 rounded-xl bg-[#111827] border border-[#1F2937]"
+              role="group"
+              aria-label="Chọn ca tập"
+            >
+              <button
+                type="button"
+                onClick={() => onSelectSession(selectedDayId, 'morning')}
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  selectedSessionType === 'morning'
+                    ? 'bg-emerald-500 text-[#090D16]'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5" />
+                <span>Ca Sáng</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectSession(selectedDayId, 'evening')}
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  selectedSessionType === 'evening'
+                    ? 'bg-amber-500 text-[#090D16]'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5" />
+                <span>Ca Tối</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Audio & Voice Toggles */}

@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'SHADOW PT — Huấn Luyện Viên Cá Nhân Tà Đạo',
     description:
-      'Lộ trình 7 ngày Isometric không dụng cụ: Ca Sáng đốt mỡ bụng & lệch mặt, Ca Tối tăng cơ thân trên với PT rảnh tay, lịch 30 ngày và cẩm nang kiến thức.',
+      'Lộ trình Isometric không dụng cụ: mặc định 1 buổi tối tổng hợp (bụng phẳng, thân trên, mặt – cổ – dáng) hoặc chọn 2 ca Sáng + Tối, PT rảnh tay, video tiếng Việt, lịch 30 ngày và cẩm nang kiến thức.',
     type: 'website',
   },
   twitter: {

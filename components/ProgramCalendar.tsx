@@ -18,6 +18,7 @@ import type {
   ShadowPtState,
 } from '@/lib/types';
 import {
+  CHECKLIST_DAYS,
   buildThirtyDayChecklist,
   diffDaysKeys,
   formatDayMonth,
@@ -28,7 +29,12 @@ import {
   type ChecklistDay,
   type ChecklistSession,
 } from '@/lib/progressCalendar';
-import { estimateSessionMinutes, getDayPlan } from '@/lib/scheduleLogic';
+import {
+  estimateSessionMinutes,
+  formatSessionLabel,
+  getDayPlan,
+  getSessionPlan,
+} from '@/lib/scheduleLogic';
 
 interface ProgramCalendarProps {
   appState: ShadowPtState;
@@ -42,12 +48,22 @@ interface ProgramCalendarProps {
 
 const WEEKDAY_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
-const MAKEUP_RULES = [
-  'Chủ Nhật là ngày phục hồi chủ động — Ca Tối có thể nghỉ hoàn toàn, không tính bỏ lỡ.',
-  'Lỡ 1 buổi (Sáng hoặc Tối): tập bù trong vòng 48 giờ, không dồn 2 buổi nặng liền nhau.',
-  'Lỡ từ 3 ngày liên tiếp: bỏ phần cũ, quay lại lịch hôm nay và giảm tăng tiến về +0s trong 2 tuần.',
-  'Lỡ 2 buổi tối liên tiếp: bỏ buổi cũ, chỉ tập đúng buổi của ngày hôm nay.',
-];
+function getMakeupRules(singleMode: boolean): string[] {
+  if (singleMode) {
+    return [
+      'Chủ Nhật là ngày phục hồi chủ động — buổi tối tổng hợp có thể nghỉ hoàn toàn, không tính bỏ lỡ.',
+      'Mỗi ngày chỉ cần 1 buổi tối tổng hợp (Sáng + Tối gộp). Lỡ buổi: tập bù trong vòng 48 giờ, không dồn 2 buổi nặng liền nhau.',
+      'Lỡ từ 3 ngày liên tiếp: bỏ phần cũ, quay lại lịch hôm nay và giảm tăng tiến về +0s trong 2 tuần.',
+      'Có thể đổi sang 2 ca Sáng + Tối bất cứ lúc nào trong Tiến độ & Cài đặt; lịch sử đã tập vẫn được giữ.',
+    ];
+  }
+  return [
+    'Chủ Nhật là ngày phục hồi chủ động — Ca Tối có thể nghỉ hoàn toàn, không tính bỏ lỡ.',
+    'Lỡ 1 buổi (Sáng hoặc Tối): tập bù trong vòng 48 giờ, không dồn 2 buổi nặng liền nhau.',
+    'Lỡ từ 3 ngày liên tiếp: bỏ phần cũ, quay lại lịch hôm nay và giảm tăng tiến về +0s trong 2 tuần.',
+    'Lỡ 2 buổi tối liên tiếp: bỏ buổi cũ, chỉ tập đúng buổi của ngày hôm nay.',
+  ];
+}
 
 function statusDotClass(status: ChecklistSession['status']): string {
   switch (status) {
@@ -61,6 +77,8 @@ function statusDotClass(status: ChecklistSession['status']): string {
       return 'bg-slate-600 border-slate-500';
     case 'optional_rest':
       return 'bg-slate-800 border-slate-600';
+    case 'not_scheduled':
+      return 'bg-transparent border-transparent';
     default:
       return 'bg-[#090D16] border-slate-600';
   }
@@ -88,14 +106,23 @@ export function ProgramCalendar({
   todayKey,
   onStartSession,
 }: ProgramCalendarProps) {
+  const scheduleMode = appState.scheduleMode;
+  const singleMode = scheduleMode === 'single';
+  const makeupRules = getMakeupRules(singleMode);
+  const detailSessionTypes: SessionType[] = singleMode
+    ? ['evening']
+    : ['morning', 'evening'];
+
   const checklist = useMemo(
     () =>
       buildThirtyDayChecklist(
         appState.programStartDate || todayKey,
         todayKey,
-        appState.completedSessions
+        appState.completedSessions,
+        CHECKLIST_DAYS,
+        scheduleMode
       ),
-    [appState.programStartDate, appState.completedSessions, todayKey]
+    [appState.programStartDate, appState.completedSessions, todayKey, scheduleMode]
   );
 
   const stats = useMemo(() => getProgramStats(checklist), [checklist]);
@@ -104,18 +131,21 @@ export function ProgramCalendar({
       getConsecutiveMissedDays(
         appState.programStartDate || todayKey,
         todayKey,
-        appState.completedSessions
+        appState.completedSessions,
+        90,
+        scheduleMode
       ),
-    [appState.programStartDate, appState.completedSessions, todayKey]
+    [appState.programStartDate, appState.completedSessions, todayKey, scheduleMode]
   );
   const pendingMakeups = useMemo(
     () =>
       getMissedSessionsNeedingMakeup(
         appState.programStartDate || todayKey,
         todayKey,
-        appState.completedSessions
+        appState.completedSessions,
+        scheduleMode
       ),
-    [appState.programStartDate, appState.completedSessions, todayKey]
+    [appState.programStartDate, appState.completedSessions, todayKey, scheduleMode]
   );
 
   const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
@@ -148,8 +178,10 @@ export function ProgramCalendar({
             → {formatDayMonth(checklist[checklist.length - 1]?.dateKey ?? todayKey)}{' '}
             (bắt đầu từ ngày tập đầu tiên{' '}
             {appState.programStartDate || todayKey}, tự động sang chu kỳ kế tiếp
-            sau 30 ngày). Chấm xanh = Ca Sáng / Ca Tối đã tập; chấm đỏ = bỏ lỡ cần
-            bù trong 48 giờ.
+            sau 30 ngày).{' '}
+            {singleMode
+              ? 'Chấm xanh = buổi tối tổng hợp đã tập; chấm đỏ = bỏ lỡ cần bù trong 48 giờ.'
+              : 'Chấm xanh = Ca Sáng / Ca Tối đã tập; chấm đỏ = bỏ lỡ cần bù trong 48 giờ.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -184,7 +216,7 @@ export function ProgramCalendar({
           <span>Quy tắc nghỉ &amp; tập bù đang áp dụng</span>
         </p>
         <ul className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-slate-300 leading-relaxed">
-          {MAKEUP_RULES.map((rule, idx) => (
+          {makeupRules.map((rule, idx) => (
             <li key={idx} className="flex gap-2">
               <span className="text-amber-400/80 shrink-0" aria-hidden="true">
                 •
@@ -226,7 +258,7 @@ export function ProgramCalendar({
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-100">
                     {item.dayName} {formatDayMonth(item.dateKey)} ·{' '}
-                    {item.sessionType === 'morning' ? 'Ca Sáng' : 'Ca Tối'}
+                    {formatSessionLabel(item.sessionType, scheduleMode)}
                   </p>
                   <span className="text-[11px] font-semibold text-rose-300 whitespace-nowrap">
                     Lỡ {item.daysLate} ngày
@@ -275,7 +307,11 @@ export function ProgramCalendar({
                 key={day.dateKey}
                 type="button"
                 onClick={() => setSelectedDateKey(day.dateKey)}
-                aria-label={`${day.dayName} ${formatDayMonth(day.dateKey)} — ${day.morning.label}; ${day.evening.label}`}
+                aria-label={
+                  singleMode
+                    ? `${day.dayName} ${formatDayMonth(day.dateKey)} — ${day.evening.label}`
+                    : `${day.dayName} ${formatDayMonth(day.dateKey)} — ${day.morning.label}; ${day.evening.label}`
+                }
                 aria-pressed={isSelected}
                 className={`min-h-[58px] sm:min-h-[64px] rounded-xl border p-1.5 flex flex-col items-center justify-between transition-colors cursor-pointer ${
                   isSelected
@@ -302,18 +338,29 @@ export function ProgramCalendar({
                   T{day.monthNumber}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span
-                    title={`Sáng: ${day.morning.label}`}
-                    className={`w-2.5 h-2.5 rounded-full border ${statusDotClass(
-                      day.morning.status
-                    )}`}
-                  />
-                  <span
-                    title={`Tối: ${day.evening.label}`}
-                    className={`w-2.5 h-2.5 rounded-full border ${statusDotClass(
-                      day.evening.status
-                    )}`}
-                  />
+                  {singleMode ? (
+                    <span
+                      title={`Buổi tổng hợp: ${day.evening.label}`}
+                      className={`w-2.5 h-2.5 rounded-full border ${statusDotClass(
+                        day.evening.status
+                      )}`}
+                    />
+                  ) : (
+                    <>
+                      <span
+                        title={`Sáng: ${day.morning.label}`}
+                        className={`w-2.5 h-2.5 rounded-full border ${statusDotClass(
+                          day.morning.status
+                        )}`}
+                      />
+                      <span
+                        title={`Tối: ${day.evening.label}`}
+                        className={`w-2.5 h-2.5 rounded-full border ${statusDotClass(
+                          day.evening.status
+                        )}`}
+                      />
+                    </>
+                  )}
                 </span>
               </button>
             );
@@ -363,9 +410,17 @@ export function ProgramCalendar({
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {(['morning', 'evening'] as const).map((sessionType) => {
-              const plan = sessionType === 'morning' ? selectedPlan.morning : selectedPlan.evening;
+          <div
+            className={`grid grid-cols-1 ${
+              singleMode ? '' : 'md:grid-cols-2'
+            } gap-3`}
+          >
+            {detailSessionTypes.map((sessionType) => {
+              const plan = getSessionPlan(
+                selectedDay.dayId,
+                sessionType,
+                scheduleMode
+              );
               const status =
                 sessionType === 'morning' ? selectedDay.morning : selectedDay.evening;
               const minutes = estimateSessionMinutes(
@@ -427,7 +482,8 @@ export function ProgramCalendar({
                         getMakeupRuleText(
                           sessionType,
                           selectedDay.dateKey,
-                          diffDaysKeys(todayKey, selectedDay.dateKey)
+                          diffDaysKeys(todayKey, selectedDay.dateKey),
+                          scheduleMode
                         ).ruleText
                       }
                     </p>

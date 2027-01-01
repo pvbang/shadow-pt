@@ -66,20 +66,20 @@ test('weekly schedule contains complete 7 days with morning and evening sessions
 });
 
 test('time-aware context highlights Morning before 12:00 and Evening from 12:00 onwards', () => {
-  const morningGolden = getTimeAwareContext(new Date(2026, 11, 31, 6, 30, 0));
+  const morningGolden = getTimeAwareContext(new Date(2026, 11, 31, 6, 30, 0), 'split');
   assert.equal(morningGolden.highlightedSession, 'morning');
   assert.equal(morningGolden.isInsideIdealWindow, true);
 
-  const lateMorning = getTimeAwareContext(new Date(2026, 11, 31, 10, 15, 0));
+  const lateMorning = getTimeAwareContext(new Date(2026, 11, 31, 10, 15, 0), 'split');
   assert.equal(lateMorning.highlightedSession, 'morning');
   assert.equal(lateMorning.isInsideIdealWindow, false);
 
-  const afternoon = getTimeAwareContext(new Date(2026, 11, 31, 15, 0, 0));
+  const afternoon = getTimeAwareContext(new Date(2026, 11, 31, 15, 0, 0), 'split');
   assert.equal(afternoon.highlightedSession, 'evening');
   assert.equal(afternoon.isInsideIdealWindow, false);
   assert.equal(afternoon.secondsToTarget, 3 * 3600);
 
-  const eveningGolden = getTimeAwareContext(new Date(2026, 11, 31, 18, 45, 0));
+  const eveningGolden = getTimeAwareContext(new Date(2026, 11, 31, 18, 45, 0), 'split');
   assert.equal(eveningGolden.highlightedSession, 'evening');
   assert.equal(eveningGolden.isInsideIdealWindow, true);
 

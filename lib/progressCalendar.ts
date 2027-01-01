@@ -1,12 +1,15 @@
 import type {
   CompletedSessionLog,
   DayId,
+  ScheduleMode,
   SessionType,
 } from './types';
 import {
   getDateKey,
   getDayPlan,
   getEffectiveSessionDateKey,
+  getScheduledSessionTypes,
+  getSessionPlan,
   getTodayDayId,
 } from './scheduleLogic';
 
@@ -57,13 +60,16 @@ export type ChecklistStatus =
   | 'pending'
   | 'missed_makeup'
   | 'missed_expired'
-  | 'optional_rest';
+  | 'optional_rest'
+  | 'not_scheduled';
 
 export interface ChecklistSession {
   sessionType: SessionType;
   status: ChecklistStatus;
   label: string;
   isRestOptional: boolean;
+  /** False for the morning slot in single-session mode (only evening runs). */
+  isScheduled: boolean;
 }
 
 export interface ChecklistDay {
@@ -84,21 +90,50 @@ export interface ChecklistDay {
   hasExpiredMiss: boolean;
 }
 
-function isRecoveryEvening(dateKey: string): boolean {
+function isRecoveryDay(dateKey: string): boolean {
   return getTodayDayId(parseDateKey(dateKey)) === 7;
+}
+
+/**
+ * Whether a completion log satisfies a scheduled slot under the current mode.
+ * - Single mode uses the evening slot; legacy split evening logs still count.
+ * - Split mode lets a merged single-mode log (combined Sáng + Tối) satisfy both slots.
+ */
+export function logSatisfiesSession(
+  log: Pick<CompletedSessionLog, 'sessionType' | 'scheduleMode'>,
+  sessionType: SessionType,
+  scheduleMode: ScheduleMode = 'single'
+): boolean {
+  if (scheduleMode === 'single') {
+    return log.sessionType === 'evening';
+  }
+  if (log.sessionType === sessionType) return true;
+  return sessionType === 'morning' && log.scheduleMode === 'single';
 }
 
 export function getChecklistSessionStatus(
   dateKey: string,
   todayKey: string,
   sessionType: SessionType,
-  logs: CompletedSessionLog[]
+  logs: CompletedSessionLog[],
+  scheduleMode: ScheduleMode = 'single'
 ): ChecklistSession {
-  const isRestOptional = sessionType === 'evening' && isRecoveryEvening(dateKey);
+  const isScheduled = scheduleMode === 'split' || sessionType === 'evening';
+  if (!isScheduled) {
+    return {
+      sessionType,
+      status: 'not_scheduled',
+      label: 'Không áp dụng ở chế độ 1 buổi/ngày',
+      isRestOptional: false,
+      isScheduled: false,
+    };
+  }
+
+  const isRestOptional = sessionType === 'evening' && isRecoveryDay(dateKey);
   const matching = logs.filter(
     (log) =>
       getEffectiveSessionDateKey(log) === dateKey &&
-      log.sessionType === sessionType
+      logSatisfiesSession(log, sessionType, scheduleMode)
   );
 
   if (matching.length > 0) {
@@ -109,6 +144,7 @@ export function getChecklistSessionStatus(
         status: 'completed_makeup',
         label: 'Đã tập bù',
         isRestOptional,
+        isScheduled: true,
       };
     }
     const isAdvance = matching.some(
@@ -119,6 +155,7 @@ export function getChecklistSessionStatus(
       status: 'completed',
       label: isAdvance ? 'Đã tập trước' : 'Đã hoàn thành',
       isRestOptional,
+      isScheduled: true,
     };
   }
 
@@ -128,6 +165,7 @@ export function getChecklistSessionStatus(
       status: 'pending',
       label: 'Chưa tới ngày',
       isRestOptional,
+      isScheduled: true,
     };
   }
 
@@ -137,6 +175,7 @@ export function getChecklistSessionStatus(
       status: 'pending',
       label: isRestOptional ? 'Hôm nay · Tùy chọn nghỉ' : 'Hôm nay · Chưa tập',
       isRestOptional,
+      isScheduled: true,
     };
   }
 
@@ -146,6 +185,7 @@ export function getChecklistSessionStatus(
       status: 'optional_rest',
       label: 'Nghỉ phục hồi (không cần bù)',
       isRestOptional,
+      isScheduled: true,
     };
   }
 
@@ -157,6 +197,7 @@ export function getChecklistSessionStatus(
       status: 'missed_makeup',
       label: `Bỏ lỡ — còn trong hạn bù (${remaining} ngày)`,
       isRestOptional,
+      isScheduled: true,
     };
   }
 
@@ -165,6 +206,7 @@ export function getChecklistSessionStatus(
     status: 'missed_expired',
     label: 'Bỏ lỡ — đã quá hạn bù, bỏ qua',
     isRestOptional,
+    isScheduled: true,
   };
 }
 
@@ -190,7 +232,8 @@ export function buildThirtyDayChecklist(
   programStartDate: string,
   todayKey: string,
   logs: CompletedSessionLog[],
-  days: number = CHECKLIST_DAYS
+  days: number = CHECKLIST_DAYS,
+  scheduleMode: ScheduleMode = 'single'
 ): ChecklistDay[] {
   const anchor = resolveChecklistAnchor(programStartDate, todayKey, days);
 
@@ -201,8 +244,20 @@ export function buildThirtyDayChecklist(
     const dateObj = parseDateKey(dateKey);
     const dayId = getTodayDayId(dateObj) as DayId;
     const plan = getDayPlan(dayId);
-    const morning = getChecklistSessionStatus(dateKey, todayKey, 'morning', logs);
-    const evening = getChecklistSessionStatus(dateKey, todayKey, 'evening', logs);
+    const morning = getChecklistSessionStatus(
+      dateKey,
+      todayKey,
+      'morning',
+      logs,
+      scheduleMode
+    );
+    const evening = getChecklistSessionStatus(
+      dateKey,
+      todayKey,
+      'evening',
+      logs,
+      scheduleMode
+    );
 
     result.push({
       dateKey,
@@ -242,9 +297,17 @@ export interface MissedSessionItem {
 export function getMakeupRuleText(
   sessionType: SessionType,
   dateKey: string,
-  daysLate: number
+  daysLate: number,
+  scheduleMode: ScheduleMode = 'single'
 ): { ruleTitle: string; ruleText: string } {
   const dayLabel = formatDayMonth(dateKey);
+  if (scheduleMode === 'single') {
+    return {
+      ruleTitle: `Buổi tối tổng hợp ${dayLabel} — tập bù trong 48 giờ`,
+      ruleText:
+        'Chạy bù vào đầu buổi tối tổng hợp hôm nay (nếu bạn thấy khỏe) hoặc buổi tối hôm sau; quá 48 giờ thì bỏ qua, không dồn tập. Nếu lỡ 2 buổi liên tiếp thì bỏ buổi cũ để tập đúng lịch hôm nay.',
+    };
+  }
   if (sessionType === 'morning') {
     return {
       ruleTitle: `Ca Sáng ${dayLabel} — tập bù trong 48 giờ`,
@@ -262,13 +325,15 @@ export function getMakeupRuleText(
 export function getMissedSessionsNeedingMakeup(
   programStartDate: string,
   todayKey: string,
-  logs: CompletedSessionLog[]
+  logs: CompletedSessionLog[],
+  scheduleMode: ScheduleMode = 'single'
 ): MissedSessionItem[] {
   const items: MissedSessionItem[] = [];
   const earliestAllowed =
     isValidDateKey(programStartDate) && programStartDate <= todayKey
       ? programStartDate
       : todayKey;
+  const sessionTypes = getScheduledSessionTypes(scheduleMode);
 
   // Makeup eligibility spans the last MAKEUP_WINDOW_DAYS days, independent of
   // which 30-day checklist cycle they belong to (handles cycle boundaries).
@@ -278,18 +343,23 @@ export function getMissedSessionsNeedingMakeup(
     const dayId = getTodayDayId(parseDateKey(dateKey)) as DayId;
     const plan = getDayPlan(dayId);
 
-    for (const sessionType of ['morning', 'evening'] as const) {
-      const status = getChecklistSessionStatus(dateKey, todayKey, sessionType, logs);
+    for (const sessionType of sessionTypes) {
+      const status = getChecklistSessionStatus(
+        dateKey,
+        todayKey,
+        sessionType,
+        logs,
+        scheduleMode
+      );
       if (status.status !== 'missed_makeup') continue;
-      const rule = getMakeupRuleText(sessionType, dateKey, daysLate);
+      const rule = getMakeupRuleText(sessionType, dateKey, daysLate, scheduleMode);
       items.push({
         dateKey,
         dayId,
         sessionType,
         daysLate,
         dayName: plan.dayName,
-        sessionTitle:
-          sessionType === 'morning' ? plan.morning.title : plan.evening.title,
+        sessionTitle: getSessionPlan(dayId, sessionType, scheduleMode).title,
         ...rule,
       });
     }
@@ -323,6 +393,7 @@ export function getProgramStats(checklist: ChecklistDay[]): ProgramStats {
   for (const day of checklist) {
     const isDue = day.isToday || day.isPast;
     for (const s of [day.morning, day.evening]) {
+      if (!s.isScheduled) continue;
       // Completed sessions only count once their planned day has arrived; optional
       // recovery sessions are excluded so the rate can never exceed 100%.
       if (isDue && !s.isRestOptional) {
@@ -350,15 +421,11 @@ export function getProgramStats(checklist: ChecklistDay[]): ProgramStats {
     .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
 
   for (const day of pastDays) {
-    const morningMissed =
-      day.morning.status === 'missed_makeup' ||
-      day.morning.status === 'missed_expired';
-    const eveningMissedOrRest =
-      day.evening.status === 'missed_makeup' ||
-      day.evening.status === 'missed_expired' ||
-      day.evening.status === 'optional_rest';
-    // Only a full day off (morning missed and evening missed/rest) breaks the chain.
-    if (!(morningMissed && eveningMissedOrRest)) break;
+    // Optional-only days (Sunday in single mode) are skipped, not treated as a break.
+    if (!checklistDayHasRequiredSession(day)) continue;
+    // Only a full day off (every required session missed/expired, no completion)
+    // breaks the chain.
+    if (!isChecklistDayFullyMissed(day)) break;
     consecutiveMissedDays += 1;
   }
 
@@ -379,11 +446,35 @@ export function getProgramStats(checklist: ChecklistDay[]): ProgramStats {
  * Counts consecutive fully-missed days ending yesterday. Independent of the
  * 30-day checklist cycle, so the soft-reset rule still works on day 31/61/...
  */
+function checklistDayHasRequiredSession(
+  day: Pick<ChecklistDay, 'morning' | 'evening'>
+): boolean {
+  return [day.morning, day.evening].some(
+    (s) => s.isScheduled && !s.isRestOptional
+  );
+}
+
+export function isChecklistDayFullyMissed(
+  day: Pick<ChecklistDay, 'morning' | 'evening'>
+): boolean {
+  const scheduled = [day.morning, day.evening].filter((s) => s.isScheduled);
+  if (scheduled.length === 0) return false;
+  // A day with only optional sessions (Sunday in single mode) is never "missed".
+  if (!checklistDayHasRequiredSession(day)) return false;
+  return scheduled.every(
+    (s) =>
+      s.status === 'missed_makeup' ||
+      s.status === 'missed_expired' ||
+      s.status === 'optional_rest'
+  );
+}
+
 export function getConsecutiveMissedDays(
   programStartDate: string,
   todayKey: string,
   logs: CompletedSessionLog[],
-  maxLookback = 90
+  maxLookback = 90,
+  scheduleMode: ScheduleMode = 'single'
 ): number {
   if (!isValidDateKey(programStartDate) || programStartDate > todayKey) {
     return 0;
@@ -392,25 +483,23 @@ export function getConsecutiveMissedDays(
   for (let i = 1; i <= maxLookback; i += 1) {
     const dateKey = addDaysToKey(todayKey, -i);
     if (dateKey < programStartDate) break;
-    const morningStatus = getChecklistSessionStatus(
+    const morning = getChecklistSessionStatus(
       dateKey,
       todayKey,
       'morning',
-      logs
-    ).status;
-    const eveningStatus = getChecklistSessionStatus(
+      logs,
+      scheduleMode
+    );
+    const evening = getChecklistSessionStatus(
       dateKey,
       todayKey,
       'evening',
-      logs
-    ).status;
-    const morningMissed =
-      morningStatus === 'missed_makeup' || morningStatus === 'missed_expired';
-    const eveningMissedOrRest =
-      eveningStatus === 'missed_makeup' ||
-      eveningStatus === 'missed_expired' ||
-      eveningStatus === 'optional_rest';
-    if (!(morningMissed && eveningMissedOrRest)) break;
+      logs,
+      scheduleMode
+    );
+    const day = { morning, evening };
+    if (!checklistDayHasRequiredSession(day)) continue;
+    if (!isChecklistDayFullyMissed(day)) break;
     count += 1;
   }
   return count;
@@ -419,7 +508,8 @@ export function getConsecutiveMissedDays(
 export function getTodayMakeupBanner(
   programStartDate: string,
   todayKey: string,
-  logs: CompletedSessionLog[]
+  logs: CompletedSessionLog[],
+  scheduleMode: ScheduleMode = 'single'
 ):
   | {
       kind: 'makeup';
@@ -434,12 +524,19 @@ export function getTodayMakeupBanner(
   const consecutiveMissedDays = getConsecutiveMissedDays(
     programStartDate,
     todayKey,
-    logs
+    logs,
+    90,
+    scheduleMode
   );
   if (consecutiveMissedDays >= 3) {
     return { kind: 'soft_reset', consecutiveMissedDays };
   }
-  const pending = getMissedSessionsNeedingMakeup(programStartDate, todayKey, logs);
+  const pending = getMissedSessionsNeedingMakeup(
+    programStartDate,
+    todayKey,
+    logs,
+    scheduleMode
+  );
   if (pending.length > 0) {
     return { kind: 'makeup', item: pending[0], pendingCount: pending.length };
   }

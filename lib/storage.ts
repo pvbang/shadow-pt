@@ -3,6 +3,7 @@ import type {
   CompletedSessionLog,
   DayId,
   FacialTightSide,
+  ScheduleMode,
   SessionType,
   ShadowPtState,
 } from './types';
@@ -23,6 +24,7 @@ export function getDefaultShadowPtState(startDate = ''): ShadowPtState {
     habitsByDate: {},
     completedSessions: [],
     customYoutubeUrls: {},
+    scheduleMode: 'single',
     facialTightSide: 'left',
     overloadBonusSeconds: 0,
     bodyMetrics: DEFAULT_SEED_METRICS,
@@ -71,6 +73,10 @@ function sanitizeSessions(raw: unknown): CompletedSessionLog[] {
         : undefined;
     const totalSeconds = Number(item.totalSeconds);
     const overloadBonus = Number(item.overloadBonus);
+    const scheduleMode: ScheduleMode | undefined =
+      item.scheduleMode === 'single' || item.scheduleMode === 'split'
+        ? item.scheduleMode
+        : undefined;
 
     out.push({
       id:
@@ -84,6 +90,7 @@ function sanitizeSessions(raw: unknown): CompletedSessionLog[] {
         : {}),
       dayId: dayId as DayId,
       sessionType,
+      ...(scheduleMode ? { scheduleMode } : {}),
       completedAt:
         typeof item.completedAt === 'string' ? item.completedAt : new Date(0).toISOString(),
       totalSeconds: Number.isFinite(totalSeconds) && totalSeconds > 0 ? totalSeconds : 0,
@@ -128,6 +135,11 @@ export function normalizeShadowPtState(
   const defaults = getDefaultShadowPtState(fallbackStartDate);
   if (!isRecord(raw)) return defaults;
 
+  const scheduleMode: ScheduleMode =
+    raw.scheduleMode === 'single' || raw.scheduleMode === 'split'
+      ? raw.scheduleMode
+      : defaults.scheduleMode;
+
   const tightSide: FacialTightSide =
     raw.facialTightSide === 'left' ||
     raw.facialTightSide === 'right' ||
@@ -152,6 +164,7 @@ export function normalizeShadowPtState(
     habitsByDate: sanitizeHabits(raw.habitsByDate),
     completedSessions: sanitizeSessions(raw.completedSessions),
     customYoutubeUrls,
+    scheduleMode,
     facialTightSide: tightSide,
     overloadBonusSeconds: Number.isFinite(overload)
       ? Math.max(0, Math.min(30, Math.round(overload)))
