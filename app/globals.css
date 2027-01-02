@@ -1,10 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./fonts.css";
 
 @theme inline {
-  --font-display: var(--font-display), "Barlow Condensed", sans-serif;
-  --font-sans: var(--font-sans), "Plus Jakarta Sans", sans-serif;
-  --font-mono: var(--font-mono), "JetBrains Mono", monospace;
+  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {

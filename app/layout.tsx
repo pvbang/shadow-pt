@@ -1,27 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Barlow_Condensed, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
-
-const barlowCondensed = Barlow_Condensed({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['600', '700'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['500', '700'],
-  variable: '--font-mono',
-  display: 'swap',
-});
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
@@ -68,10 +46,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="vi"
-      className={`${barlowCondensed.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} dark`}
-    >
+    <html lang="vi" className="dark">
       <body
         suppressHydrationWarning
         className="bg-[#090D16] text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden"
