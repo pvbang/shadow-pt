@@ -57,19 +57,19 @@ import {
 } from '@/lib/workoutEngine';
 import {
   dispatchWorkoutCues,
+  playExerciseGuideAudio,
+  playResumeAudio,
   primeAudioEngine,
-  speakVietnamese,
   stopSpeech,
 } from '@/lib/audioEngine';
 import {
   COMPLETE_SPEECH,
-  RESUME_SPEECH,
   buildPrepSpeech,
   buildRestSpeech,
   buildStartSpeech,
   getExerciseCoaching,
 } from '@/lib/exerciseCoaching';
-import { ExercisePoseSvg } from './ExercisePoseSvg';
+import { ExercisePoseViewer } from './ExercisePoseViewer';
 
 interface WorkoutPlayerProps {
   selectedDayId: DayId;
@@ -468,7 +468,7 @@ export function WorkoutPlayer({
       engine.phase !== 'complete';
     if (resuming) {
       setShowResumeNotice(false);
-      if (voiceEnabledRef.current) speakVietnamese(RESUME_SPEECH);
+      if (voiceEnabledRef.current) playResumeAudio();
     }
     setEngine((prev) => togglePauseWorkout(prev));
   };
@@ -969,15 +969,17 @@ export function WorkoutPlayer({
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold text-slate-200">
                       {isPreviewingNext
-                        ? 'Tư thế bài tiếp theo — kéo ngang để xoay 360°'
-                        : 'Mô hình 3D tư thế chuẩn — kéo ngang để xoay 360°'}
+                        ? 'Tư thế bài tiếp theo — xem Ảnh PT hoặc xoay 3D 360°'
+                        : 'Minh họa tư thế chuẩn — Ảnh PT & 3D xoay 360°'}
                     </p>
                   </div>
-                  <ExercisePoseSvg
+                  <ExercisePoseViewer
                     key={`${focusExercise.poseKey}-${activeSide ?? 'both'}`}
                     poseKey={focusExercise.poseKey}
                     side={activeSide}
-                    className="w-full h-72 sm:h-80"
+                    defaultMode="3d"
+                    allowModeToggle
+                    className="w-full h-80 sm:h-[22rem]"
                   />
                 </div>
 
@@ -1012,13 +1014,27 @@ export function WorkoutPlayer({
 
                 {/* Sweet coach voice line */}
                 <div
-                  className="rounded-xl bg-amber-500/[0.07] border border-amber-500/30 p-4 space-y-1.5"
+                  className="rounded-xl bg-amber-500/[0.07] border border-amber-500/30 p-4 space-y-2"
                   data-testid="coach-line"
                 >
-                  <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                    <Heart className="w-3.5 h-3.5 fill-current" />
-                    <span>PT dễ thương nhắn anh</span>
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                      <Heart className="w-3.5 h-3.5 fill-current" />
+                      <span>PT dễ thương nhắn anh</span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        primeAudioEngine();
+                        playExerciseGuideAudio(focusExercise.id, focusSegment.side);
+                      }}
+                      data-testid="play-guide-audio-button"
+                      className="min-h-[32px] px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-rose-100 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Nghe em hướng dẫn</span>
+                    </button>
+                  </div>
                   <p className="text-sm text-slate-100 leading-relaxed">{coachLine}</p>
                   {focusExercise.breathingCue && (
                     <p className="text-xs text-sky-300/90 leading-relaxed">

@@ -56,13 +56,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Never intercept HTTP Range requests (e.g. Safari/iOS <audio> byte-range fetches):
+  // Cache.put throws TypeError on 206 Partial Content responses.
+  if (request.headers.has('range')) return;
+
   // Navigations: network-first so a new deploy is picked up; fall back to cached shell offline.
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
         try {
           const response = await fetch(request);
-          if (response && response.ok) {
+          if (response && response.ok && response.status === 200) {
             const cache = await caches.open(CACHE_NAME);
             await cache.put(APP_SHELL_URL, response.clone());
           }
@@ -89,7 +93,7 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         try {
           const response = await fetch(request);
-          if (response && response.ok) {
+          if (response && response.ok && response.status === 200) {
             await cache.put(request, response.clone());
           }
           return response;
@@ -101,14 +105,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Other same-origin assets (icons, manifest, etc.): stale-while-revalidate.
+  // Other same-origin assets (icons, poses/*.webp, audio/coach/*.mp3, manifest): stale-while-revalidate.
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);
       const networkPromise = fetch(request)
         .then(async (response) => {
-          if (response && response.ok) {
+          if (response && response.ok && response.status === 200) {
             await cache.put(request, response.clone());
           }
           return response;

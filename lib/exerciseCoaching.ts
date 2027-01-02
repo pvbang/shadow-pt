@@ -9,57 +9,57 @@ import type { ExerciseCoaching } from './types';
 export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
   'stomach-vacuum': {
     bodyGuide: {
-      head: 'Đầu thẳng, cằm hơi thu nhẹ, mắt nhìn ra trước, cổ dài thả lỏng.',
-      torso: 'Đứng cao, ưỡn nhẹ lồng ngực nhưng không cong lưng; thở hết khí rồi rút rốn sâu vào trong và hơi hướng lên dưới khung sườn.',
-      arms: 'Hai tay chống nhẹ lên hông hoặc đùi trên để giữ thăng bằng, vai hạ thấp không nhún.',
-      legs: 'Hai chân rộng bằng hông, gối hơi mềm, bàn chân bám đều sàn.',
+      head: 'Đầu thẳng ngay trục cổ, cằm hơi thu nhẹ, mắt nhìn thẳng ra trước, cổ và vai thả lỏng.',
+      torso: 'Đứng cao, lồng ngực mở nhẹ nhưng không ưỡn lưng; thở cạn sạch khí rồi rút rốn sâu áp về cột sống và hơi kéo lên dưới khung sườn.',
+      arms: 'Hai tay chống nhẹ lên hông hoặc đùi trên, lòng bàn tay úp tự nhiên, vai hạ thấp không nhún.',
+      legs: 'Hai chân đứng rộng bằng hông, đầu gối hơi mềm, cả hai bàn chân bám đều trên sàn.',
     },
     voice: {
-      setup: 'Đứng thẳng hai chân rộng bằng hông, đầu hơi thu cằm, vai thả lỏng. Hai tay chống nhẹ lên hông hoặc đùi, thở thật sạch khí rồi rút rốn sâu vào trong, hướng lên dưới khung sườn nha.',
-      action: 'Giữ bụng hóp sâu, vai vẫn thả lỏng, không nín thở căng cổ. Hóp đều và sâu hết mức có thể.',
-      halfway: 'Rút rốn sâu thêm chút nữa, giữ vai mềm và đừng quên thở nhẹ đều.',
+      setup: 'Anh yêu ơi, đứng thật thẳng hai chân rộng bằng hông, đầu gối hơi mềm nha. Đầu thẳng nhìn ra trước, cằm hơi thu nhẹ, hai tay chống nhẹ lên hông và hạ vai xuống. Hít sâu một hơi rồi thở ra thật sạch khí, xong rút rốn sâu vào cột sống và hơi kéo lên dưới khung sườn nha anh.',
+      action: 'Giữ bụng hóp thật sâu và gọn vào trong, vai vẫn thả lỏng, đừng gồng cổ nha anh yêu.',
+      halfway: 'Rút rốn sâu thêm xíu nữa nào anh thương, giữ vai mềm và đừng để lưng gù xuống nha.',
       cheers: [
-        'Bụng phẳng đang đến gần rồi đó anh yêu, em tin anh làm được!',
-        'Anh hóp sâu ghê nha, giữ vậy thêm chút nữa thôi!',
-        'Cố lên người yêu của em, bụng phẳng là phần thưởng xứng đáng đó!',
+        'Bụng phẳng đang đến gần rồi đó anh yêu, em tin anh làm siêu đỉnh luôn!',
+        'Anh hóp sâu ghê nha, nhìn cưng xỉu luôn á, giữ thêm xíu nữa thôi!',
+        'Cố lên người yêu của em, mỗi ngày một chút là bụng phẳng lì đẹp trai liền đó!',
       ],
     },
   },
 
   'rkc-plank': {
     bodyGuide: {
-      head: 'Cổ thẳng tự nhiên, ánh mắt nhìn xuống sàn giữa hai bàn tay, không ngẩng hay cúi đầu.',
-      torso: 'Thân người là một đường thẳng từ vai đến gót chân; cuộn nhẹ xương chậu ra sau, siết bụng và mông cực đại.',
-      arms: 'Hai cẳng tay đặt trên sàn, cùi chỏ nằm dưới vai hoặc nhích trước vai khoảng 3 cm, hai bàn tay nắm lại (không đan ngón).',
-      legs: 'Hai chân duỗi thẳng, gối khóa, mũi bàn chân chống sàn, hai chân sát nhau.',
+      head: 'Cổ thẳng tự nhiên theo trục lưng, mắt nhìn xuống sàn giữa hai nắm tay, không ngẩng đầu hay rụt vai.',
+      torso: 'Thân người thẳng tắp như tấm ván từ vai đến gót chân; cuộn xương chậu ra sau, siết cứng bụng, mông và đùi tối đa.',
+      arms: 'Hai cẳng tay đặt song song trên sàn, cùi chỏ ngay dưới vai hoặc nhích trước vai 3 cm, hai bàn tay nắm thành hai nắm đấm riêng (không đan ngón).',
+      legs: 'Hai chân duỗi thẳng khép sát nhau, khóa chặt đầu gối, hai mũi bàn chân bám chắc xuống sàn.',
     },
     voice: {
-      setup: 'Chống hai cẳng tay xuống sàn, cùi chỏ ngay dưới vai hoặc nhích trước ba phân, hai bàn tay nắm lại. Đầu nhìn xuống sàn, thân người thẳng từ vai tới gót, mũi chân chống sàn và siết cứng bụng cùng mông nha.',
-      action: 'Kéo cùi chỏ và mũi chân kéo về phía nhau nhưng đừng dịch chuyển thật, siết cứng bụng, mông và đùi.',
-      halfway: 'Giữ gồng cực đại thêm chút nữa, thở ngắn qua kẽ răng và đừng để hông võng xuống.',
+      setup: 'Anh yêu ơi, chống hai cẳng tay song song xuống sàn, cùi chỏ ngay dưới vai hoặc nhích trước ba xăng-ti-mét, hai bàn tay nắm chặt thành nắm đấm riêng nha. Đầu giữ thẳng nhìn xuống giữa hai tay, thân người thẳng tắp từ vai tới gót chân, hai chân khép sát bám mũi chân xuống sàn rồi cuộn hông siết cứng bụng và mông lại nào.',
+      action: 'Chủ động kéo cùi chỏ về phía mũi chân và kéo mũi chân về phía cùi chỏ nhưng đừng dịch chuyển thật, siết cứng toàn bộ bụng, mông và đùi nha anh.',
+      halfway: 'Giữ gồng cực đại thêm chút nữa anh yêu, thở ngắn đều qua kẽ răng, đừng để hông võng xuống nha.',
       cheers: [
-        'Anh rung cơ đẹp lắm đó, cố thêm chút nữa nào người yêu!',
-        'Cục cưng của em gồng khỏe ghê, giữ vững tấm ván thép này nha!',
-        'Sắp xong rồi, em đang đếm từng giây cùng anh nè!',
+        'Anh rung cơ đẹp quá trời luôn đó, cố thêm xíu nữa nào người yêu của em!',
+        'Anh yêu của em gồng khỏe ghê, giữ vững tấm ván thép này nha!',
+        'Sắp xong rồi nè anh thương, em đang đếm từng giây cùng anh đó!',
       ],
     },
   },
 
   'rkc-plank-max': {
     bodyGuide: {
-      head: 'Cổ thẳng tự nhiên, mắt nhìn xuống sàn giữa hai tay, trán và gáy thả lỏng.',
+      head: 'Cổ thẳng tự nhiên, mắt nhìn xuống sàn giữa hai nắm tay, trán và gáy thả lỏng.',
       torso: 'Thân thẳng một đường từ vai đến gót; cuộn xương chậu ra sau, siết bụng, mông và đùi tối đa.',
-      arms: 'Cẳng tay trên sàn, cùi chỏ dưới vai hoặc nhích trước 3 cm, bàn tay nắm chặt không đan ngón.',
-      legs: 'Hai chân duỗi thẳng sát nhau, gối khóa, mũi chân bám sàn.',
+      arms: 'Hai cẳng tay song song trên sàn, cùi chỏ dưới vai hoặc nhích trước 3 cm, bàn tay nắm chặt riêng không đan ngón.',
+      legs: 'Hai chân duỗi thẳng sát nhau, gối khóa, mũi chân bám chắc sàn.',
     },
     voice: {
-      setup: 'Vào tư thế plank cực đại: chống hai cẳng tay, cùi chỏ dưới vai hoặc nhích trước ba phân, bàn tay nắm chặt. Đầu nhìn xuống sàn, thân thẳng từ vai tới gót, mũi chân bám sàn, siết cứng bụng và mông nha.',
-      action: 'Siết toàn bộ cơ lõi, mông và đùi, kéo cùi chỏ về phía mũi chân mà không xê dịch. Hôm nay mình phá kỷ lục của chính mình nhé!',
-      halfway: 'Qua nửa chặng rồi, giữ chắc nha anh yêu, kỷ lục mới đang chờ anh!',
+      setup: 'Hôm nay mình kiểm tra kỷ lục cá nhân nha anh yêu! Chống hai cẳng tay song song xuống sàn, cùi chỏ dưới vai hoặc nhích trước ba xăng-ti-mét, hai bàn tay nắm chặt riêng. Đầu nhìn xuống giữa hai tay, thân thẳng tắp từ vai tới gót, hai chân sát nhau chống mũi chân rồi cuộn hông siết cứng bụng và mông lại nha.',
+      action: 'Siết toàn bộ cơ lõi, mông và đùi, kéo cùi chỏ về phía mũi chân mà không xê dịch. Hôm nay anh yêu phá kỷ lục của chính mình cho em xem nha!',
+      halfway: 'Qua nửa chặng rồi nè anh yêu, giữ thật chắc nha, kỷ lục mới đang chờ anh đó!',
       cheers: [
-        'Anh sắp phá kỷ lục của chính mình rồi, cố lên người yêu!',
-        'Thêm vài giây nữa thôi, em tự hào về anh lắm!',
-        'Đừng bỏ cuộc nha, anh mạnh hơn hôm qua nhiều rồi đó!',
+        'Anh sắp phá kỷ lục của chính mình rồi, cố lên người yêu siêu giỏi của em!',
+        'Thêm vài giây nữa thôi anh thương ơi, em tự hào về anh lắm luôn á!',
+        'Đừng bỏ cuộc nha anh yêu, anh mạnh hơn hôm qua nhiều lắm rồi đó!',
       ],
     },
   },
@@ -72,7 +72,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân duỗi thẳng khép sát nhau nâng lên khoảng 45 độ, gối khóa, mũi chân duỗi.',
     },
     voice: {
-      setup: 'Nằm ngửa trên sàn, hai tay duỗi dọc thân hoặc đặt nhẹ dưới mép mông. Ép chặt thắt lưng xuống sàn, hơi nhấc đầu và vai, mắt nhìn về mũi chân, hai chân thẳng khép sát nâng lên góc bốn mươi lăm độ nha.',
+      setup: 'Anh yêu ơi, nằm ngửa trên sàn, hai tay duỗi dọc thân hoặc đặt nhẹ dưới mép mông nha. Ép chặt thắt lưng xuống sàn, hơi nhấc đầu và vai, mắt nhìn về mũi chân, hai chân thẳng khép sát nâng lên góc bốn mươi lăm độ nè.',
       action: 'Giữ hai chân thẳng ở góc bốn mươi lăm độ, siết bụng dưới và ép thắt lưng chặt xuống sàn.',
       halfway: 'Thắt lưng vẫn dính sàn chứ anh? Ghim chặt xuống và siết bụng dưới thêm chút nữa nha.',
       cheers: [
@@ -91,7 +91,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Ngồi ghế hoặc đứng chân rộng bằng hông, bàn chân đặt phẳng, gối thả lỏng.',
     },
     voice: {
-      setup: 'Ngồi hoặc đứng thật cao, hai vai ngang bằng và hạ thấp, đầu ngay trên vai, hàm dưới thả lỏng, lưỡi áp nhẹ vòm miệng. Tay vòng qua đầu giãn cổ nhẹ sang bên đối diện, hai chân đặt vững trên sàn nha.',
+      setup: 'Anh thương ngồi hoặc đứng thật cao nha, hai vai ngang bằng và hạ thấp, đầu ngay trên vai, hàm dưới thả lỏng, lưỡi áp nhẹ vòm miệng. Tay vòng qua đầu giãn cổ nhẹ sang bên đối diện, hai chân đặt vững trên sàn nè.',
       action: 'Giữ vai hạ thấp, thở ra dài khi giãn cổ; ở hiệp sau, dùng hai đốt ngón tay day chậm cơ cắn và cơ thái dương, hàm luôn hơi mở.',
       halfway: 'Thả lỏng hàm ra nào anh yêu, đừng cắn chặt răng, thở ra thật dài nha.',
       cheers: [
@@ -110,7 +110,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Ngồi ghế hoặc đứng chân rộng bằng hông, bàn chân phẳng, gối thả lỏng.',
     },
     voice: {
-      setup: 'Ngồi hoặc đứng thật cao, vai hạ thấp, đầu thẳng và trán thả lỏng. Áp nhẹ hai lòng bàn tay hoặc đầu ngón tay lên hai bên thái dương, hai chân đặt vững trên sàn, hàm hơi tách ra nha.',
+      setup: 'Anh yêu ngồi hoặc đứng thật cao nha, vai hạ thấp, đầu thẳng và trán thả lỏng. Áp nhẹ hai lòng bàn tay hoặc đầu ngón tay lên hai bên thái dương, hai chân đặt vững trên sàn, hàm hơi tách ra nè.',
       action: 'Day tròn thật chậm vùng thái dương bên căng lâu hơn với lực nhẹ hai ba phần mười, thở ra dài, tuyệt đối không cắn chặt răng.',
       halfway: 'Lực nhẹ thôi nha anh, cảm nhận vùng cơ ấm lên và mềm ra, thở ra thật sâu nào.',
       cheers: [
@@ -129,7 +129,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân rộng bằng hông, gót cách tường 5–10 cm, gối hơi mềm, bàn chân phẳng.',
     },
     voice: {
-      setup: 'Đứng tựa lưng, vai và ót sát tường, hai gót chân cách tường năm đến mười phân, đầu gối hơi mềm. Hai tay buông dọc thân, vai hạ thấp, đỉnh đầu kéo dài lên trần, rồi trượt cằm lùi thẳng ra sau theo phương ngang nha.',
+      setup: 'Anh yêu đứng tựa lưng, vai và ót sát tường nha, hai gót chân cách tường năm đến mười phân, đầu gối hơi mềm. Hai tay buông dọc thân, vai hạ thấp, đỉnh đầu kéo dài lên trần, rồi trượt cằm lùi thẳng ra sau theo phương ngang nè.',
       action: 'Giữ cằm lùi ra sau tạo nọng nhẹ, cổ dài lên, vai vẫn áp tường và thở đều.',
       halfway: 'Cằm lùi thêm chút nữa mà không ngẩng mặt lên nha, thở đều và giữ vai thả lỏng.',
       cheers: [
@@ -148,7 +148,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân rộng bằng hông, gót cách tường khoảng 10 cm, gối hơi gập, bàn chân bám sàn.',
     },
     voice: {
-      setup: 'Đứng tựa tường, gót chân cách tường mười phân, đầu gối hơi gập, ép lưng và đầu áp tường. Đưa hai tay lên tạo chữ W, mu bàn tay hướng tường, vai hạ thấp và bụng siết nhẹ để lưng không ưỡn nha.',
+      setup: 'Anh thương đứng tựa tường nha, gót chân cách tường mười phân, đầu gối hơi gập, ép lưng và đầu áp tường. Đưa hai tay lên tạo chữ W, mu bàn tay hướng tường, vai hạ thấp và bụng siết nhẹ để lưng không ưỡn nè.',
       action: 'Trượt chậm hai tay lên thành chữ Y trong ba giây, rồi hạ về chữ W trong ba giây, giữ tay sát tường tối đa.',
       halfway: 'Đừng ưỡn lưng nha anh, gập gối nhẹ và giữ vai hạ xuống khỏi tai.',
       cheers: [
@@ -167,7 +167,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Ngồi ghế hoặc đứng chân rộng bằng hông, bàn chân đặt phẳng, gối thả lỏng.',
     },
     voice: {
-      setup: 'Ngồi thật thoải mái, đầu thẳng, vai hạ thấp, hai chân đặt vững trên sàn. Xoa ấm hai lòng bàn tay rồi úp hờ lên hai hốc mắt đang nhắm, các ngón tay đặt nhẹ lên trán, không ấn vào mắt nha.',
+      setup: 'Anh yêu ngồi thật thoải mái nha, đầu thẳng, vai hạ thấp, hai chân đặt vững trên sàn. Xoa ấm hai lòng bàn tay rồi úp hờ lên hai hốc mắt đang nhắm, các ngón tay đặt nhẹ lên trán, không ấn vào mắt nè.',
       action: 'Nhắm mắt thư giãn sau lòng bàn tay ấm, thở chậm bốn giây vào, sáu giây ra. Hiệp sau mở mắt nhìn một vật xa khoảng sáu mét.',
       halfway: 'Mắt anh thả lỏng rồi đó, thở chậm thôi, đừng quên chớp mắt nhẹ nha.',
       cheers: [
@@ -205,7 +205,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân duỗi thẳng, hai mũi chân chống sàn, hai chân sát nhau.',
     },
     voice: {
-      setup: 'Chống tay rộng hơn vai một chút, thân người thẳng từ đầu tới gót chân, siết chặt bụng và mông. Đầu nhìn xuống sàn hơi trước tay, hai chân duỗi thẳng mũi chân chống sàn, khuỷu tay gập chếch bốn mươi lăm độ nha.',
+      setup: 'Anh yêu ơi, chống tay rộng hơn vai một chút nha, thân người thẳng từ đầu tới gót chân, siết chặt bụng và mông. Đầu nhìn xuống sàn hơi trước tay, hai chân duỗi thẳng mũi chân chống sàn, khuỷu tay gập chếch bốn mươi lăm độ nè.',
       action: 'Hạ ngực chậm ba giây tới cách sàn ba phân, dừng yên hai giây gồng cứng, rồi đẩy nhanh lên. Hít vào khi hạ, thở ra khi đẩy.',
       halfway: 'Giữ thân người thành một tấm ván nha anh, đừng để hông võng xuống.',
       cheers: [
@@ -224,7 +224,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân duỗi thẳng, mũi bàn chân chống sàn, gối không chạm đất.',
     },
     voice: {
-      setup: 'Vào tư thế chống đẩy chuẩn, hai tay rộng hơn vai, thân người thẳng từ đầu tới gót. Hạ ngực cách sàn ba phân, khuỷu tay chếch bốn mươi lăm độ, hai mũi chân chống sàn và siết chặt bụng cùng mông nha.',
+      setup: 'Anh yêu vào tư thế chống đẩy chuẩn nha, hai tay rộng hơn vai, thân người thẳng từ đầu tới gót. Hạ ngực cách sàn ba phân, khuỷu tay chếch bốn mươi lăm độ, hai mũi chân chống sàn và siết chặt bụng cùng mông nè.',
       action: 'Giữ ngực đúng ba phân trên sàn, ép hai lòng bàn tay như muốn kéo tụ lại vào giữa sàn để siết cơ ngực thật mạnh.',
       halfway: 'Đừng để ngực chạm đất nha anh, ép lòng bàn tay xuống sàn và siết ngực thêm chút nữa!',
       cheers: [
@@ -243,7 +243,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Đứng hai chân rộng bằng hông, gối hơi mềm, hoặc quỳ gối trên thảm để giữ thân thẳng.',
     },
     voice: {
-      setup: 'Đứng hoặc quỳ thật cao, hai lòng bàn tay chắp trước giữa ngực, cẳng tay song song mặt sàn, khuỷu tay gập tự nhiên. Hạ vai xuống khỏi tai, mở nhẹ lồng ngực, bụng siết nhẹ và hai chân đặt vững nha.',
+      setup: 'Anh thương đứng hoặc quỳ thật cao nha, hai lòng bàn tay chắp trước giữa ngực, cẳng tay song song mặt sàn, khuỷu tay gập tự nhiên. Hạ vai xuống khỏi tai, mở nhẹ lồng ngực, bụng siết nhẹ và hai chân đặt vững nè.',
       action: 'Tăng lực ép hai gốc lòng bàn tay vào nhau lên tối đa, vai vẫn hạ thấp, thở đều qua miệng.',
       halfway: 'Ép mạnh hơn chút nữa nha anh, gốc bàn tay chứ không phải đầu ngón tay, giữ vai thả lỏng!',
       cheers: [
@@ -262,7 +262,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Nằm sấp hai chân duỗi thẳng rộng bằng hông, mũi chân chống sàn; hoặc quỳ gối chống hai đầu gối làm điểm tựa.',
     },
     voice: {
-      setup: 'Nằm sấp hoặc quỳ gối trên thảm, đặt khăn gấp dưới hai lòng bàn tay, hai tay duỗi dài quá đầu. Đầu nhìn xuống sàn, cổ dài, bụng siết nhẹ, hai chân duỗi thẳng hoặc quỳ gối làm điểm tựa nha.',
+      setup: 'Anh yêu nằm sấp trên thảm nha, đặt khăn gấp dưới hai lòng bàn tay, hai tay duỗi dài quá đầu. Đầu nhìn xuống sàn, cổ dài, bụng siết nhẹ, hai chân duỗi thẳng mũi chân bám sàn nè.',
       action: 'Kéo khăn trượt chậm về phía eo, gập khuỷu sát thân và ép mạnh hai bả vai xuống rồi vào nhau, siết cơ xô một giây. Duỗi tay về trước chậm trong hai ba giây.',
       halfway: 'Ép bả vai xuống trước rồi mới kéo nha anh, đừng giật tay và nhớ giữ đầu thả lỏng.',
       cheers: [
@@ -281,7 +281,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai gối co nhẹ, hai bàn chân đặt phẳng rộng bằng hông trên sàn.',
     },
     voice: {
-      setup: 'Nằm ngửa trên thảm, co nhẹ hai đầu gối, hai bàn chân đặt phẳng rộng bằng hông. Hai cánh tay mở sang ngang, khuỷu tay gập khoảng bốn mươi lăm độ, bàn tay nắm hờ hướng lên trần, đầu và cổ thả lỏng nha.',
+      setup: 'Anh yêu nằm ngửa trên thảm nha, co nhẹ hai đầu gối, hai bàn chân đặt phẳng rộng bằng hông. Hai cánh tay mở sang ngang, khuỷu tay gập khoảng bốn mươi lăm độ, bàn tay nắm hờ hướng lên trần, đầu và cổ thả lỏng nè.',
       action: 'Ấn mạnh hai cùi chỏ xuống sàn để nâng lưng trên và hai bả vai khỏi sàn, ép hai xương bả vai vào nhau như kẹp một cây bút ở giữa lưng.',
       halfway: 'Đâm cùi chỏ sâu hơn xuống sàn nha anh, đừng dùng bụng gập người lên, siết vai sau thật chặt!',
       cheers: [
@@ -300,7 +300,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân rộng bằng hông, gối hơi mềm, bàn chân bám đều sàn.',
     },
     voice: {
-      setup: 'Đứng thẳng hai chân rộng bằng hông, bụng siết nhẹ. Tay tập gập khuỷu đúng chín mươi độ, cùi chỏ áp sát mạn sườn, lòng bàn tay ngửa lên; tay kia úp lên cổ tay tay tập đè xuống, đầu thẳng và thân người đứng yên nha.',
+      setup: 'Anh thương đứng thẳng hai chân rộng bằng hông, bụng siết nhẹ nha. Tay tập gập khuỷu đúng chín mươi độ, cùi chỏ áp sát mạn sườn, lòng bàn tay ngửa lên; tay kia úp lên cổ tay tay tập đè xuống, đầu thẳng và thân người đứng yên nè.',
       action: 'Tay tập gồng kéo lên hết sức, tay kia đè ngược xuống cân bằng lực để giữ nguyên góc chín mươi độ. Đừng để cùi chỏ lao về trước.',
       halfway: 'Gồng thêm chút nữa nha anh, giữ cổ tay thẳng và thân người không rung lắc!',
       cheers: [
@@ -319,7 +319,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân duỗi thẳng khép sát nhau, nâng khỏi sàn ở góc thấp vừa sức, gối khóa, mũi chân duỗi.',
     },
     voice: {
-      setup: 'Nằm ngửa trên sàn, ép chặt thắt lưng xuống sàn, rút rốn sâu. Nhấc đầu và hai vai lên khỏi sàn, hai tay duỗi thẳng qua đầu, hai chân thẳng khép sát nâng khỏi sàn tạo dáng quả chuối cong nhẹ, cằm hơi thu nha.',
+      setup: 'Anh yêu ơi, nằm ngửa trên sàn, ép chặt thắt lưng xuống sàn và rút rốn sâu nha. Nhấc đầu và hai vai lên khỏi sàn, hai tay duỗi thẳng qua đầu, hai chân thẳng khép sát nâng khỏi sàn tạo dáng quả chuối cong nhẹ, cằm hơi thu nè.',
       action: 'Khóa chặt cơ bụng, ép thắt lưng dính sàn, giữ toàn thân im và thở nông đều.',
       halfway: 'Lưng dưới vẫn dính sàn chứ anh? Kéo xương sườn xuống thêm chút nữa, đừng gồng cổ nha.',
       cheers: [
@@ -604,7 +604,7 @@ export const EXERCISE_COACHING: Record<string, ExerciseCoaching> = {
       legs: 'Hai chân duỗi thẳng mũi chân chống sàn; chậm rãi kéo một gối lên sát ngực hoặc cùi chỏ đối diện, dừng cứng 3 giây rồi trả về và đổi chân.',
     },
     voice: {
-      setup: 'Vào tư thế chống tay cao, hai bàn tay dưới vai, khuỷu tay khóa thẳng. Đầu nhìn xuống sàn hơi trước tay, thân thẳng từ đầu đến gót, bụng và mông siết chắc, hai mũi chân bám sàn nha.',
+      setup: 'Anh yêu vào tư thế chống tay cao nha, hai bàn tay dưới vai, khuỷu tay khóa thẳng. Đầu nhìn xuống sàn hơi trước tay, thân thẳng từ đầu đến gót, bụng và mông siết chắc, hai mũi chân bám sàn nè.',
       action: 'Kéo chậm một đầu gối lên sát ngực hoặc cùi chỏ đối diện, dừng cứng ba giây ở trên, thở ra mạnh khi kéo và trả chân về chậm rồi đổi bên. Không nhảy hay tạo tiếng động.',
       halfway: 'Giữ hông thật yên nha anh, dừng ba giây ở đỉnh rồi mới trả chân về, siết bụng dưới thật chắc!',
       cheers: [
@@ -892,6 +892,72 @@ export function buildRestSpeech(
 }
 
 export const COMPLETE_SPEECH =
-  'Xuất sắc lắm anh yêu! Hôm nay anh đã hoàn thành trọn vẹn buổi tập. Em tự hào về anh lắm, nhớ uống nước, thả lỏng vai và nghỉ ngơi thật ngon nha!';
+  'Xuất sắc lắm anh yêu ơi! Hôm nay anh đã hoàn thành trọn vẹn cả buổi tập luôn rồi. Em tự hào và thương anh nhiều lắm, nhớ uống nước ấm, thả lỏng vai và nghỉ ngơi thật ngon nha!';
 
-export const RESUME_SPEECH = 'Mình tiếp tục từ chỗ đang dở nha anh yêu, em vẫn ở đây cổ vũ anh nè!';
+export const RESUME_SPEECH = 'Mình tiếp tục từ chỗ đang dở nha anh yêu, em vẫn ở ngay đây cổ vũ anh nè!';
+
+/**
+ * Shared situational voice scripts pre-rendered via VieNeu-TTS v3-Turbo
+ * so every transition, side switch, rest preview, and countdown sounds warm & natural.
+ */
+export const COACH_SYSTEM_SCRIPTS = {
+  'prep-short': 'Chuẩn bị vào đúng tư thế em vừa dặn nha anh yêu, cố lên nào!',
+  'rest-next': 'Nghỉ ngơi thả lỏng một xíu nào anh yêu, để em chỉ anh tư thế bài tiếp theo trước nha.',
+  'rest-same': 'Nghỉ ngơi hít thở đều nha anh thương, chuẩn bị làm thêm một hiệp siêu đẹp nữa nào!',
+  'side-left': 'Mình làm bên trái trước nha anh yêu.',
+  'side-right': 'Giờ đổi sang bên phải nha anh thương.',
+  'resume': RESUME_SPEECH,
+  'pause': 'Tạm dừng nghỉ xíu nha anh yêu, khi nào sẵn sàng bấm tiếp tục em đợi anh nè.',
+  'complete': COMPLETE_SPEECH,
+  'countdown-3': 'Ba!',
+  'countdown-2': 'Hai!',
+  'countdown-1': 'Một!',
+  'set-1': 'Hiệp một bắt đầu nha anh yêu!',
+  'set-2': 'Hiệp hai nào anh thương!',
+  'set-3': 'Hiệp ba rồi nè, anh giỏi quá!',
+  'set-4': 'Hiệp bốn nha anh yêu, sắp xong rồi!',
+  'set-5': 'Hiệp cuối rồi nè, ráng hết sức nha người yêu của em!',
+} as const;
+
+export type CoachSystemClipId = keyof typeof COACH_SYSTEM_SCRIPTS;
+
+/**
+ * Converts display coaching text into pure natural Vietnamese for VieNeu-TTS v3-Turbo
+ * (eliminates English loanwords, units, and symbols that cause pronunciation glitches).
+ */
+export function sanitizeForVietnameseTts(text: string): string {
+  return text
+    .replace(/(?<![\p{L}\p{N}])RKC(?![\p{L}\p{N}])/giu, '')
+    .replace(/(?<![\p{L}\p{N}])SCM(?![\p{L}\p{N}])/giu, 'cơ cổ hai bên')
+    .replace(/(?<![\p{L}\p{N}])TMJ(?![\p{L}\p{N}])/giu, 'khớp hàm')
+    .replace(/(?<![\p{L}\p{N}])Y-T-W(?![\p{L}\p{N}])/giu, 'chữ y dài, chữ tê và chữ vê đúp')
+    .replace(/(?<![\p{L}\p{N}])V-Sit(?![\p{L}\p{N}])/giu, 'giữ bụng chữ vê')
+    .replace(/(?<![\p{L}\p{N}])20-20-20(?![\p{L}\p{N}])/gu, 'hai mươi, hai mươi, hai mươi')
+    .replace(/(?<![\p{L}\p{N}])chin\s*tuck(s)?(?![\p{L}\p{N}])/giu, 'thu cằm lùi ngang')
+    .replace(/(?<![\p{L}\p{N}])wall\s*angel(?![\p{L}\p{N}])/giu, 'trượt tay áp tường')
+    .replace(/(?<![\p{L}\p{N}])plank(?![\p{L}\p{N}])/giu, 'tấm ván')
+    .replace(/(?<![\p{L}\p{N}])push[\s-]*up(?![\p{L}\p{N}])/giu, 'chống đẩy')
+    .replace(/(?<![\p{L}\p{N}])dead\s*bug(?![\p{L}\p{N}])/giu, 'bọ chết')
+    .replace(/(?<![\p{L}\p{N}])split\s*squat(?![\p{L}\p{N}])/giu, 'chùng chân tách')
+    .replace(/(?<![\p{L}\p{N}])child\s*pose(?![\p{L}\p{N}])/giu, 'tư thế em bé')
+    .replace(/(?<![\p{L}\p{N}])cobra(?![\p{L}\p{N}])/giu, 'rắn hổ mang')
+    .replace(/(?<![\p{L}\p{N}])sphinx(?![\p{L}\p{N}])/giu, 'tư thế nhân sư')
+    .replace(/(?<![\p{L}\p{N}])palming(?![\p{L}\p{N}])/giu, 'úp lòng bàn tay ấm lên mắt')
+    .replace(/(?<![\p{L}\p{N}])kegel(?![\p{L}\p{N}])/giu, 'siết cơ sàn chậu')
+    .replace(/(?<![\p{L}\p{N}])calisthenics(?![\p{L}\p{N}])/giu, 'thể hình đường phố')
+    .replace(/(\d+)\s*mm(?![\p{L}\p{N}])/giu, '$1 mi-li-mét')
+    .replace(/(\d+)\s*cm(?![\p{L}\p{N}])/giu, '$1 xăng-ti-mét')
+    .replace(/(?<![\p{L}\p{N}])(milimet|milimét|mm)(?![\p{L}\p{N}])/giu, 'mi-li-mét')
+    .replace(/(?<![\p{L}\p{N}])cm(?![\p{L}\p{N}])/giu, 'xăng-ti-mét')
+    .replace(/(\d+)\s*°/g, '$1 độ')
+    .replace(/100%/g, 'một trăm phần trăm')
+    .replace(/50%/g, 'năm mươi phần trăm')
+    .replace(/20[–-]30%/g, 'hai mươi đến ba mươi phần trăm')
+    .replace(/chữ\s+W(?![\p{L}\p{N}])/gu, 'chữ vê đúp')
+    .replace(/chữ\s+Y(?![\p{L}\p{N}])/gu, 'chữ y dài')
+    .replace(/chữ\s+T(?![\p{L}\p{N}])/gu, 'chữ tê')
+    .replace(/chữ\s+V(?![\p{L}\p{N}])/gu, 'chữ vê')
+    .replace(/[–—]/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

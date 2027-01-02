@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Play,
   Sun,
@@ -14,6 +14,7 @@ import {
   Target,
   ShieldCheck,
   CalendarCheck,
+  Box,
 } from 'lucide-react';
 import type {
   DayId,
@@ -35,9 +36,10 @@ import {
 } from '@/lib/scheduleLogic';
 import { extractYoutubeVideoId } from '@/lib/youtube';
 import { useClientNowMs } from '@/lib/useClientNow';
-import { ExercisePoseSvg } from './ExercisePoseSvg';
+import { getPoseMedia } from '@/lib/poseMedia';
 import { getExerciseCoaching } from '@/lib/exerciseCoaching';
 import { ProgramCalendar } from './ProgramCalendar';
+import { Pose3DModal } from './Pose3DModal';
 
 interface ScheduleRoadmapProps {
   appState: ShadowPtState;
@@ -67,6 +69,8 @@ export function ScheduleRoadmap({
   const [activeSessionOverride, setActiveSessionOverride] =
     useState<SessionType | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
+  const [modal3dExercise, setModal3dExercise] = useState<ExerciseItem | null>(null);
+  const handleCloseModal3d = useCallback(() => setModal3dExercise(null), []);
 
   const timeHighlighted: SessionType =
     nowMs !== null
@@ -330,28 +334,60 @@ export function ScheduleRoadmap({
               className="rounded-2xl bg-[#111827] border border-[#1F2937] p-4 sm:p-6"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
-                {/* Minimalist SVG Pose Illustration */}
-                <div className="lg:col-span-4 space-y-3">
-                  <ExercisePoseSvg
-                    poseKey={ex.poseKey}
-                    side={ex.perSide ? 'left' : null}
-                    className="w-full h-56"
-                    autoPlay={false}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onOpenVideo(ex)}
-                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#090D16] hover:bg-slate-800 border border-[#1F2937] text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <Video className="w-4 h-4 text-emerald-400" />
-                    <span>
-                      {customVideoId
-                        ? 'Phát Video Đã Ghim'
-                        : hasVideo
-                        ? 'Xem Video Chuẩn Động Tác'
-                        : 'Tìm Video Hướng Dẫn'}
-                    </span>
-                  </button>
+                {/* Static Real-PT / 3D Studio Guide Card (0 WebGL contexts on scrollable list) */}
+                <div className="lg:col-span-4 space-y-2.5">
+                  {(() => {
+                    const media = getPoseMedia(ex.poseKey);
+                    return (
+                      <div className="relative w-full aspect-[16/9] rounded-xl bg-[#0B1220] border border-[#1F2937] overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={media.imageUrl}
+                          alt={media.altVi}
+                          loading="lazy"
+                          className="w-full h-full object-contain bg-[#0B1220]"
+                        />
+                        {media.panelLabels.length > 0 && (
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B12]/95 via-[#070B12]/65 to-transparent px-2 pb-1.5 pt-5">
+                            <div
+                              className="grid gap-1 text-center"
+                              style={{
+                                gridTemplateColumns: `repeat(${media.panelLabels.length}, minmax(0, 1fr))`,
+                              }}
+                            >
+                              {media.panelLabels.map((lbl, pIdx) => (
+                                <span
+                                  key={pIdx}
+                                  className="rounded bg-[#090D16]/85 border border-emerald-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200 truncate"
+                                >
+                                  {lbl}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setModal3dExercise(ex)}
+                      data-testid={`open-3d-${ex.id}`}
+                      className="min-h-[42px] px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Box className="w-3.5 h-3.5" />
+                      <span>Xoay 3D 360°</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenVideo(ex)}
+                      className="min-h-[42px] px-3 py-2 rounded-xl bg-[#090D16] hover:bg-slate-800 border border-[#1F2937] text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Video className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{customVideoId ? 'Video Đã Ghim' : hasVideo ? 'Xem Video' : 'Tìm Video'}</span>
+                    </button>
+                  </div>
                   {hasVideo && presetVideoLabel && !customVideoId && (
                     <p className="text-[11px] text-slate-500 leading-relaxed text-center">
                       {presetVideoLabel}
@@ -526,6 +562,12 @@ export function ScheduleRoadmap({
         appState={appState}
         todayKey={todayKey}
         onStartSession={onStartSession}
+      />
+
+      {/* Single shared 3D studio modal (max 1 WebGL context) */}
+      <Pose3DModal
+        exercise={modal3dExercise}
+        onClose={handleCloseModal3d}
       />
     </div>
   );

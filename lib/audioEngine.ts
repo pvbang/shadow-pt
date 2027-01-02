@@ -1,6 +1,9 @@
 import type { WorkoutCueEvent } from './workoutEngine';
+import { getCoachAudioPath } from './assetPath';
+import { hasExerciseAudio } from './coachAudioManifest';
 import {
   COMPLETE_SPEECH,
+  RESUME_SPEECH,
   buildAfterRestPrepSpeech,
   buildHalfwaySpeech,
   buildPrepSpeech,
@@ -62,8 +65,152 @@ function playTone(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Pre-rendered cloned girlfriend-PT HTML5 <audio> sequential queue
+// ---------------------------------------------------------------------------
+interface QueuedBatch {
+  urls: string[];
+  fallbackText: string;
+}
+
+let sharedPlayer: HTMLAudioElement | null = null;
+let clipQueue: QueuedBatch[] = [];
+let activeUrls: string[] = [];
+let activeFallbackText = '';
+let isPlayingClip = false;
+let queueGeneration = 0;
+
+function ensureSharedPlayer(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedPlayer) {
+    try {
+      sharedPlayer = new Audio();
+      sharedPlayer.preload = 'auto';
+      sharedPlayer.setAttribute('playsinline', 'true');
+    } catch {
+      return null;
+    }
+  }
+  return sharedPlayer;
+}
+
+function clearClipQueue(): void {
+  queueGeneration += 1;
+  clipQueue = [];
+  activeUrls = [];
+  activeFallbackText = '';
+  isPlayingClip = false;
+  if (sharedPlayer) {
+    try {
+      sharedPlayer.onended = null;
+      sharedPlayer.onerror = null;
+      sharedPlayer.pause();
+      sharedPlayer.currentTime = 0;
+    } catch {
+      // Ignore media reset errors
+    }
+  }
+}
+
+function pumpClipQueue(gen: number): void {
+  if (gen !== queueGeneration) return;
+
+  if (activeUrls.length === 0) {
+    const nextBatch = clipQueue.shift();
+    if (!nextBatch) {
+      isPlayingClip = false;
+      activeFallbackText = '';
+      return;
+    }
+    activeUrls = [...nextBatch.urls];
+    activeFallbackText = nextBatch.fallbackText;
+  }
+
+  const player = ensureSharedPlayer();
+  if (!player) {
+    const fallback = activeFallbackText;
+    clearClipQueue();
+    if (fallback) speakVietnamese(fallback, { interrupt: false });
+    return;
+  }
+
+  const nextUrl = activeUrls.shift();
+  if (!nextUrl) {
+    pumpClipQueue(gen);
+    return;
+  }
+
+  isPlayingClip = true;
+  let settled = false;
+
+  const handleClipFailure = () => {
+    if (settled || gen !== queueGeneration) return;
+    settled = true;
+    const fallback = activeFallbackText;
+    activeUrls = [];
+    isPlayingClip = false;
+    if (fallback) speakVietnamese(fallback, { interrupt: false });
+    pumpClipQueue(gen);
+  };
+
+  player.onended = () => {
+    if (settled || gen !== queueGeneration) return;
+    settled = true;
+    pumpClipQueue(gen);
+  };
+  player.onerror = handleClipFailure;
+
+  try {
+    player.src = nextUrl;
+    const playPromise = player.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(handleClipFailure);
+    }
+  } catch {
+    handleClipFailure();
+  }
+}
+
+export function playCoachSequence(
+  relativeClipPaths: string[],
+  fallbackText: string,
+  options: { interrupt?: boolean } = {}
+): void {
+  const interrupt = options.interrupt !== false;
+  lastSpeechText = fallbackText;
+
+  // In environments without HTML5 Audio (SSR / Node unit tests) or empty clip list,
+  // delegate directly to browser female SpeechSynthesis.
+  const player = ensureSharedPlayer();
+  if (!player || relativeClipPaths.length === 0) {
+    speakVietnamese(fallbackText, { interrupt });
+    return;
+  }
+
+  if (interrupt) {
+    stopSpeech();
+  }
+
+  const urls = relativeClipPaths.map((rel) => getCoachAudioPath(rel));
+  clipQueue.push({ urls, fallbackText });
+
+  if (!isPlayingClip) {
+    pumpClipQueue(queueGeneration);
+  }
+}
+
 export function primeAudioEngine(): void {
   getAudioContext();
+  // Touch shared <audio> element during a user gesture so iOS/Android allow
+  // subsequent hands-free timer audio playback without autoplay blocking.
+  const player = ensureSharedPlayer();
+  if (player && !isPlayingClip) {
+    try {
+      player.load();
+    } catch {
+      // Ignore
+    }
+  }
 }
 
 export function playCountdownBeep(secondsLeft: number): void {
@@ -103,6 +250,38 @@ export function getLastSpokenText(): string {
   return lastSpeechText;
 }
 
+export interface MinimalVoiceInfo {
+  lang: string;
+  name?: string;
+}
+
+const FEMALE_VOICE_RE =
+  /(hoai\s*my|hoaimy|linh|mai|ngoc|thu|chi|my\b|nu\b|nữ|female|woman|google\s+tiếng\s+việt)/i;
+const MALE_VOICE_RE = /(nam\s*minh|namminh|\ban\b|minh\b|male|man|nam\b)/i;
+
+/**
+ * Selects the best Vietnamese female voice from SpeechSynthesis voices.
+ * Strictly prefers known female Vietnamese voices and avoids male voices when alternatives exist.
+ */
+export function selectVietnameseFemaleVoice<T extends MinimalVoiceInfo>(
+  voices: T[]
+): T | undefined {
+  const viVoices = voices.filter((v) =>
+    (v.lang || '').toLowerCase().startsWith('vi')
+  );
+  if (viVoices.length === 0) return undefined;
+
+  const explicitFemale = viVoices.find((v) =>
+    FEMALE_VOICE_RE.test(v.name || '')
+  );
+  if (explicitFemale) return explicitFemale;
+
+  const nonMale = viVoices.find((v) => !MALE_VOICE_RE.test(v.name || ''));
+  if (nonMale) return nonMale;
+
+  return viVoices.find((v) => v.lang.toLowerCase().includes('vn')) ?? viVoices[0];
+}
+
 export function speakVietnamese(
   text: string,
   options: { interrupt?: boolean } = {}
@@ -115,16 +294,12 @@ export function speakVietnamese(
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'vi-VN';
-    utterance.rate = 1.02;
-    // Slightly brighter pitch for a warm, sweet girlfriend-coach tone.
-    utterance.pitch = 1.08;
+    utterance.rate = 1.0;
+    // Slightly warmer/brighter pitch for the girlfriend-coach fallback tone.
+    utterance.pitch = 1.1;
 
     const voices = synth.getVoices();
-    const viVoices = voices.filter((v) =>
-      v.lang.toLowerCase().startsWith('vi')
-    );
-    const viVoice =
-      viVoices.find((v) => v.lang.toLowerCase().includes('vn')) ?? viVoices[0];
+    const viVoice = selectVietnameseFemaleVoice(voices);
     if (viVoice) {
       utterance.voice = viVoice;
     }
@@ -137,12 +312,45 @@ export function speakVietnamese(
 }
 
 export function stopSpeech(): void {
+  clearClipQueue();
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
   } catch {
     // Ignore
   }
+}
+
+function cheerClipIndex(seed: number): number {
+  return Math.abs(Math.floor(seed)) % 3;
+}
+
+function sideClip(side?: 'Trái' | 'Phải'): string[] {
+  if (side === 'Trái') return ['sys/side-left.mp3'];
+  if (side === 'Phải') return ['sys/side-right.mp3'];
+  return [];
+}
+
+/** Plays the full girlfriend-PT posture setup for an exercise on demand. */
+export function playExerciseGuideAudio(
+  exerciseId: string,
+  side?: 'Trái' | 'Phải'
+): void {
+  const fallback = buildPrepSpeech(exerciseId, '', side, 1, 1);
+  if (!hasExerciseAudio(exerciseId)) {
+    speakVietnamese(fallback, { interrupt: true });
+    return;
+  }
+  playCoachSequence(
+    [...sideClip(side), `ex/${exerciseId}/setup.mp3`],
+    fallback,
+    { interrupt: true }
+  );
+}
+
+/** Plays the sweet resume cue when continuing a paused workout. */
+export function playResumeAudio(): void {
+  playCoachSequence(['sys/resume.mp3'], RESUME_SPEECH, { interrupt: true });
 }
 
 export function dispatchWorkoutCues(
@@ -163,23 +371,31 @@ export function dispatchWorkoutCues(
             ev.side,
             ev.setNumber
           );
-          // If the setup sentence for this exact exercise is still playing,
-          // queue the action+cheer instead of cutting the posture guide off.
           const followPrep =
             lastPrepExerciseId === ev.exerciseId &&
             Date.now() - lastPrepAt < 8000;
-          speakVietnamese(text, { interrupt: !followPrep });
           lastPrepExerciseId = '';
+          const clips = hasExerciseAudio(ev.exerciseId)
+            ? [
+                `ex/${ev.exerciseId}/action.mp3`,
+                `ex/${ev.exerciseId}/cheer-${cheerClipIndex(ev.setNumber - 1)}.mp3`,
+              ]
+            : [];
+          playCoachSequence(clips, text, { interrupt: !followPrep });
         }
         break;
       }
       case 'beep_halfway':
         if (options.soundEnabled) playHalfwayBeep();
         if (options.voiceEnabled) {
-          // Queue after any in-flight posture/action sentence instead of cutting it off.
-          speakVietnamese(buildHalfwaySpeech(ev.exerciseId, ev.setNumber), {
-            interrupt: false,
-          });
+          const text = buildHalfwaySpeech(ev.exerciseId, ev.setNumber);
+          const clips = hasExerciseAudio(ev.exerciseId)
+            ? [
+                `ex/${ev.exerciseId}/halfway.mp3`,
+                `ex/${ev.exerciseId}/cheer-${cheerClipIndex(ev.setNumber + 1)}.mp3`,
+              ]
+            : [];
+          playCoachSequence(clips, text, { interrupt: false });
         }
         break;
       case 'tone_rest': {
@@ -188,16 +404,29 @@ export function dispatchWorkoutCues(
         if (options.voiceEnabled) {
           lastRestNextExerciseId = isNewExercise ? ev.nextExerciseId : '';
           lastRestAt = Date.now();
-          speakVietnamese(
-            buildRestSpeech(
-              ev.nextExerciseId,
-              ev.nextExerciseName,
-              ev.nextSide,
-              ev.nextSetNumber,
-              ev.nextTotalSets,
-              !isNewExercise
-            )
+          const text = buildRestSpeech(
+            ev.nextExerciseId,
+            ev.nextExerciseName,
+            ev.nextSide,
+            ev.nextSetNumber,
+            ev.nextTotalSets,
+            !isNewExercise
           );
+          let clips: string[] = [];
+          if (hasExerciseAudio(ev.nextExerciseId)) {
+            clips = isNewExercise
+              ? [
+                  'sys/rest-next.mp3',
+                  ...sideClip(ev.nextSide),
+                  `ex/${ev.nextExerciseId}/setup.mp3`,
+                ]
+              : [
+                  'sys/rest-same.mp3',
+                  ...sideClip(ev.nextSide),
+                  `ex/${ev.nextExerciseId}/action.mp3`,
+                ];
+          }
+          playCoachSequence(clips, text, { interrupt: true });
         }
         break;
       }
@@ -207,34 +436,39 @@ export function dispatchWorkoutCues(
           const now = Date.now();
           lastPrepAt = now;
           lastPrepExerciseId = ev.exerciseId;
-          // The rest preview already read the full setup for this new exercise;
-          // keep the 5s prepare cue short so it does not repeat or get cut off.
           const setupReadInRest =
             lastRestNextExerciseId === ev.exerciseId && now - lastRestAt < 60000;
           if (setupReadInRest) lastRestNextExerciseId = '';
-          speakVietnamese(
-            setupReadInRest
-              ? buildAfterRestPrepSpeech(
-                  ev.exerciseName,
-                  ev.side,
-                  ev.setNumber,
-                  ev.totalSets
-                )
-              : buildPrepSpeech(
-                  ev.exerciseId,
-                  ev.exerciseName,
-                  ev.side,
-                  ev.setNumber,
-                  ev.totalSets
-                )
-          );
+          const text = setupReadInRest
+            ? buildAfterRestPrepSpeech(
+                ev.exerciseName,
+                ev.side,
+                ev.setNumber,
+                ev.totalSets
+              )
+            : buildPrepSpeech(
+                ev.exerciseId,
+                ev.exerciseName,
+                ev.side,
+                ev.setNumber,
+                ev.totalSets
+              );
+          let clips: string[] = [];
+          if (setupReadInRest) {
+            clips = [...sideClip(ev.side), 'sys/prep-short.mp3'];
+          } else if (hasExerciseAudio(ev.exerciseId)) {
+            clips = [...sideClip(ev.side), `ex/${ev.exerciseId}/setup.mp3`];
+          }
+          playCoachSequence(clips, text, { interrupt: true });
         }
         break;
       }
       case 'fanfare_complete':
         if (options.soundEnabled) playCompleteFanfare();
         if (options.voiceEnabled) {
-          speakVietnamese(COMPLETE_SPEECH);
+          playCoachSequence(['sys/complete.mp3'], COMPLETE_SPEECH, {
+            interrupt: true,
+          });
         }
         break;
     }

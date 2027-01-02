@@ -28,10 +28,38 @@ export const JOINT_NAMES = [
 export type JointName = (typeof JOINT_NAMES)[number];
 export type PoseJoints = Record<JointName, Vec3>;
 
+export type PalmOrientation =
+  | 'neutral'
+  | 'pronated'
+  | 'supinated'
+  | 'open'
+  | 'fist'
+  | 'prayer'
+  | 'cupped'
+  | 'floor-flat';
+
+export type FootPose =
+  | 'flat-floor'
+  | 'toes-tucked'
+  | 'pointed'
+  | 'dorsiflexed'
+  | 'side-edge';
+
+export type MouthState = 'neutral' | 'open-2mm' | 'lips-sealed' | 'blow';
+
 export interface Pose3D {
   joints: PoseJoints;
   /** Facing direction vector in world space (from head center toward the face/nose). */
   face: Vec3;
+  /** Hand/palm posture hint for sculpted 3D hands. */
+  leftPalm?: PalmOrientation;
+  rightPalm?: PalmOrientation;
+  /** Foot/ankle posture hint for articulated 3D feet/shoes. */
+  leftFoot?: FootPose;
+  rightFoot?: FootPose;
+  /** Facial expression hints for close-up head/face exercises. */
+  eyesClosed?: boolean;
+  mouthState?: MouthState;
 }
 
 export type BodyZone =
@@ -122,14 +150,35 @@ export function lerpVec(a: Vec3, b: Vec3, t: number): Vec3 {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
+export function segmentLength(a: Vec3, b: Vec3): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+export function jointAngleDeg(a: Vec3, vertex: Vec3, b: Vec3): number {
+  const va = subVec(a, vertex);
+  const vb = subVec(b, vertex);
+  const la = Math.hypot(va[0], va[1], va[2]);
+  const lb = Math.hypot(vb[0], vb[1], vb[2]);
+  if (la < 1e-6 || lb < 1e-6) return 0;
+  const cos = Math.max(-1, Math.min(1, dotVec(va, vb) / (la * lb)));
+  return (Math.acos(cos) * 180) / Math.PI;
+}
+
 export function lerpPose(a: Pose3D, b: Pose3D, t: number): Pose3D {
   const joints = {} as PoseJoints;
   for (const name of JOINT_NAMES) {
     joints[name] = lerpVec(a.joints[name], b.joints[name], t);
   }
+  const pick = t < 0.5 ? a : b;
   return {
     joints,
     face: lerpVec(a.face, b.face, t),
+    ...(pick.leftPalm ? { leftPalm: pick.leftPalm } : {}),
+    ...(pick.rightPalm ? { rightPalm: pick.rightPalm } : {}),
+    ...(pick.leftFoot ? { leftFoot: pick.leftFoot } : {}),
+    ...(pick.rightFoot ? { rightFoot: pick.rightFoot } : {}),
+    ...(pick.eyesClosed !== undefined ? { eyesClosed: pick.eyesClosed } : {}),
+    ...(pick.mouthState ? { mouthState: pick.mouthState } : {}),
   };
 }
 
@@ -204,44 +253,64 @@ const PRONE_JOINTS: PoseJoints = {
   rightToe: [-10, 2, 104],
 };
 
+export interface PoseMeta {
+  leftPalm?: PalmOrientation;
+  rightPalm?: PalmOrientation;
+  leftFoot?: FootPose;
+  rightFoot?: FootPose;
+  eyesClosed?: boolean;
+  mouthState?: MouthState;
+}
+
 function withOverrides(
   base: PoseJoints,
   overrides: Partial<PoseJoints>,
-  face: Vec3
+  face: Vec3,
+  meta?: PoseMeta
 ): Pose3D {
   return {
     joints: { ...base, ...overrides },
     face,
+    ...(meta?.leftPalm ? { leftPalm: meta.leftPalm } : {}),
+    ...(meta?.rightPalm ? { rightPalm: meta.rightPalm } : {}),
+    ...(meta?.leftFoot ? { leftFoot: meta.leftFoot } : {}),
+    ...(meta?.rightFoot ? { rightFoot: meta.rightFoot } : {}),
+    ...(meta?.eyesClosed !== undefined ? { eyesClosed: meta.eyesClosed } : {}),
+    ...(meta?.mouthState ? { mouthState: meta.mouthState } : {}),
   };
 }
 
 export function poseFromHelper(
   base: PoseJoints,
   face: Vec3,
-  overrides: Partial<PoseJoints> = {}
+  overrides: Partial<PoseJoints> = {},
+  meta?: PoseMeta
 ): Pose3D {
-  return withOverrides(base, overrides, face);
+  return withOverrides(base, overrides, face, meta);
 }
 
 export function standing(
   overrides: Partial<PoseJoints> = {},
-  face: Vec3 = [0, 0, 1]
+  face: Vec3 = [0, 0, 1],
+  meta?: PoseMeta
 ): Pose3D {
-  return withOverrides(STANDING_JOINTS, overrides, face);
+  return withOverrides(STANDING_JOINTS, overrides, face, meta);
 }
 
 export function supine(
   overrides: Partial<PoseJoints> = {},
-  face: Vec3 = [0, 1, 0]
+  face: Vec3 = [0, 1, 0],
+  meta?: PoseMeta
 ): Pose3D {
-  return withOverrides(SUPINE_JOINTS, overrides, face);
+  return withOverrides(SUPINE_JOINTS, overrides, face, meta);
 }
 
 export function prone(
   overrides: Partial<PoseJoints> = {},
-  face: Vec3 = [0, -1, 0]
+  face: Vec3 = [0, -1, 0],
+  meta?: PoseMeta
 ): Pose3D {
-  return withOverrides(PRONE_JOINTS, overrides, face);
+  return withOverrides(PRONE_JOINTS, overrides, face, meta);
 }
 
 /** Mirrors a pose across the body's sagittal plane (swaps left/right). */
@@ -264,6 +333,12 @@ export function mirrorPose(pose: Pose3D): Pose3D {
   return {
     joints,
     face: [-pose.face[0], pose.face[1], pose.face[2]],
+    ...(pose.rightPalm ? { leftPalm: pose.rightPalm } : {}),
+    ...(pose.leftPalm ? { rightPalm: pose.leftPalm } : {}),
+    ...(pose.rightFoot ? { leftFoot: pose.rightFoot } : {}),
+    ...(pose.leftFoot ? { rightFoot: pose.leftFoot } : {}),
+    ...(pose.eyesClosed !== undefined ? { eyesClosed: pose.eyesClosed } : {}),
+    ...(pose.mouthState ? { mouthState: pose.mouthState } : {}),
   };
 }
 
@@ -361,6 +436,27 @@ export function crossVec(a: Vec3, b: Vec3): Vec3 {
     a[2] * b[0] - a[0] * b[2],
     a[0] * b[1] - a[1] * b[0],
   ];
+}
+
+/**
+ * Builds a strictly right-handed orthonormal basis (x × y = z, det = +1)
+ * given a primary +Y axis and a desired +Z normal hint.
+ * Prevents reflection matrices (det = -1) that corrupt Three.js quaternions.
+ */
+export function buildRightHandedBasis(
+  yAxisRaw: Vec3,
+  zHintRaw: Vec3
+): { x: Vec3; y: Vec3; z: Vec3; det: number } {
+  const y = normalizeVec(yAxisRaw);
+  let zHint = normalizeVec(zHintRaw);
+  if (Math.abs(dotVec(y, zHint)) > 0.96) {
+    zHint = Math.abs(y[1]) < 0.8 ? [0, 1, 0] : [0, 0, 1];
+  }
+  // Right-handed: x = normalize(y × zHint), z = normalize(x × y) => x × y = +z
+  const x = normalizeVec(crossVec(y, zHint));
+  const z = normalizeVec(crossVec(x, y));
+  const det = dotVec(crossVec(x, y), z);
+  return { x, y, z, det };
 }
 
 /** Smallest angle (radians) to rotate a timeline ping-pong style. */
