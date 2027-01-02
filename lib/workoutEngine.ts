@@ -1,14 +1,47 @@
-import type { ExerciseItem, FacialTightSide } from './types';
-import { formatSideLabel, getPersonalizedExercise } from './scheduleLogic';
+import type {
+  ActiveWorkoutCheckpoint,
+  DayId,
+  ExerciseItem,
+  FacialTightSide,
+  ScheduleMode,
+  SessionType,
+} from './types';
+import { formatSideLabel, getPersonalizedExercise, getSessionPlan } from './scheduleLogic';
 
 export type WorkoutPhase = 'idle' | 'prepare' | 'work' | 'rest' | 'complete';
 
 export type WorkoutCueEvent =
   | { type: 'beep_countdown'; secondsLeft: number }
-  | { type: 'chime_start'; exerciseName: string; hackCue: string; side?: 'Trái' | 'Phải'; setNumber: number; totalSets: number; isDynamic?: boolean }
-  | { type: 'beep_halfway' }
-  | { type: 'tone_rest'; nextLabel: string }
-  | { type: 'speak_prep'; exerciseName: string; hackCue: string; side?: 'Trái' | 'Phải'; setNumber: number; totalSets: number }
+  | {
+      type: 'chime_start';
+      exerciseId: string;
+      exerciseName: string;
+      hackCue: string;
+      side?: 'Trái' | 'Phải';
+      setNumber: number;
+      totalSets: number;
+      isDynamic?: boolean;
+    }
+  | { type: 'beep_halfway'; exerciseId: string; exerciseName: string; setNumber: number; totalSets: number }
+  | {
+      type: 'tone_rest';
+      fromExerciseId: string;
+      nextLabel: string;
+      nextExerciseId: string;
+      nextExerciseName: string;
+      nextSide?: 'Trái' | 'Phải';
+      nextSetNumber: number;
+      nextTotalSets: number;
+    }
+  | {
+      type: 'speak_prep';
+      exerciseId: string;
+      exerciseName: string;
+      hackCue: string;
+      side?: 'Trái' | 'Phải';
+      setNumber: number;
+      totalSets: number;
+    }
   | { type: 'fanfare_complete' };
 
 export interface WorkoutSegment {
@@ -33,6 +66,167 @@ export interface WorkoutEngineState {
 }
 
 export const PREPARE_SECONDS = 5;
+
+export interface WorkoutCheckpointMeta {
+  dayId: DayId;
+  sessionType: SessionType;
+  targetDateKey?: string | null;
+  scheduleMode: ScheduleMode;
+  facialTightSide: FacialTightSide;
+  overloadBonusSeconds: number;
+}
+
+function chimeStartEvent(segment: WorkoutSegment): WorkoutCueEvent {
+  return {
+    type: 'chime_start',
+    exerciseId: segment.exercise.id,
+    exerciseName: segment.exercise.nameVi,
+    hackCue: segment.exercise.hackCue,
+    side: segment.side,
+    setNumber: segment.setNumber,
+    totalSets: segment.totalSets,
+    isDynamic: segment.exercise.method === 'dynamic',
+  };
+}
+
+function speakPrepEvent(segment: WorkoutSegment): WorkoutCueEvent {
+  return {
+    type: 'speak_prep',
+    exerciseId: segment.exercise.id,
+    exerciseName: segment.exercise.nameVi,
+    hackCue: segment.exercise.hackCue,
+    side: segment.side,
+    setNumber: segment.setNumber,
+    totalSets: segment.totalSets,
+  };
+}
+
+function toneRestEvent(
+  nextSegment: WorkoutSegment,
+  fromExerciseId: string
+): WorkoutCueEvent {
+  const nextLabel = nextSegment.side
+    ? `${nextSegment.exercise.nameVi} (${formatSideLabel(nextSegment.exercise, nextSegment.side)} · Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`
+    : `${nextSegment.exercise.nameVi} (Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`;
+  return {
+    type: 'tone_rest',
+    fromExerciseId,
+    nextLabel,
+    nextExerciseId: nextSegment.exercise.id,
+    nextExerciseName: nextSegment.exercise.nameVi,
+    nextSide: nextSegment.side,
+    nextSetNumber: nextSegment.setNumber,
+    nextTotalSets: nextSegment.totalSets,
+  };
+}
+
+/** True when a checkpoint belongs to the current player/session configuration. */
+export function isCheckpointCompatible(
+  checkpoint: ActiveWorkoutCheckpoint | null | undefined,
+  meta: WorkoutCheckpointMeta
+): checkpoint is ActiveWorkoutCheckpoint {
+  if (!checkpoint) return false;
+  return (
+    checkpoint.dayId === meta.dayId &&
+    checkpoint.sessionType === meta.sessionType &&
+    (checkpoint.targetDateKey ?? null) === (meta.targetDateKey ?? null) &&
+    checkpoint.scheduleMode === meta.scheduleMode &&
+    checkpoint.facialTightSide === meta.facialTightSide &&
+    checkpoint.overloadBonusSeconds === meta.overloadBonusSeconds
+  );
+}
+
+/** Snapshot an active engine state for persistence; idle/complete states are not resumable. */
+export function createWorkoutCheckpoint(
+  state: WorkoutEngineState,
+  meta: WorkoutCheckpointMeta
+): ActiveWorkoutCheckpoint | null {
+  if (state.phase !== 'prepare' && state.phase !== 'work' && state.phase !== 'rest') {
+    return null;
+  }
+  const segment = state.segments[state.currentSegmentIndex];
+  if (!segment) return null;
+  return {
+    dayId: meta.dayId,
+    sessionType: meta.sessionType,
+    ...(meta.targetDateKey ? { targetDateKey: meta.targetDateKey } : {}),
+    scheduleMode: meta.scheduleMode,
+    facialTightSide: meta.facialTightSide,
+    overloadBonusSeconds: meta.overloadBonusSeconds,
+    segmentId: segment.id,
+    currentSegmentIndex: state.currentSegmentIndex,
+    phase: state.phase,
+    remainingSeconds: Math.max(1, Math.round(state.remainingSeconds)),
+    phaseTotalSeconds: Math.max(1, Math.round(state.phaseTotalSeconds)),
+    elapsedWorkoutSeconds: Math.max(0, Math.round(state.elapsedWorkoutSeconds)),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Rebuild a paused engine state from a checkpoint. Returns null when the
+ * checkpoint is stale (segment no longer exists in the plan) or malformed.
+ */
+export function restoreWorkoutState(
+  exercises: ExerciseItem[],
+  facialTightSide: FacialTightSide,
+  overloadBonusSeconds: number,
+  checkpoint: ActiveWorkoutCheckpoint | null | undefined
+): WorkoutEngineState | null {
+  if (!checkpoint) return null;
+  if (
+    (checkpoint.phase !== 'prepare' &&
+      checkpoint.phase !== 'work' &&
+      checkpoint.phase !== 'rest') ||
+    checkpoint.remainingSeconds <= 0 ||
+    checkpoint.phaseTotalSeconds <= 0 ||
+    checkpoint.elapsedWorkoutSeconds < 0
+  ) {
+    return null;
+  }
+  const segments = buildWorkoutSegments(
+    exercises,
+    facialTightSide,
+    overloadBonusSeconds
+  );
+  const segmentIndex = segments.findIndex((s) => s.id === checkpoint.segmentId);
+  if (segmentIndex === -1) return null;
+  return {
+    phase: checkpoint.phase,
+    segments,
+    currentSegmentIndex: segmentIndex,
+    remainingSeconds: checkpoint.remainingSeconds,
+    phaseTotalSeconds: checkpoint.phaseTotalSeconds,
+    // Restored sessions always wait for an explicit resume tap.
+    isPaused: true,
+    elapsedWorkoutSeconds: checkpoint.elapsedWorkoutSeconds,
+  };
+}
+
+/**
+ * Rebuild both engine and active segment directly from any persisted
+ * checkpoint (used by UI to render resume cards without mounting the player).
+ */
+export function restoreActiveWorkout(
+  checkpoint: ActiveWorkoutCheckpoint | null | undefined
+): { state: WorkoutEngineState; segment: WorkoutSegment } | null {
+  if (!checkpoint) return null;
+  const session = getSessionPlan(
+    checkpoint.dayId,
+    checkpoint.sessionType,
+    checkpoint.scheduleMode
+  );
+  const state = restoreWorkoutState(
+    session.exercises,
+    checkpoint.facialTightSide,
+    checkpoint.overloadBonusSeconds,
+    checkpoint
+  );
+  if (!state) return null;
+  const segment = state.segments[state.currentSegmentIndex];
+  if (!segment) return null;
+  return { state, segment };
+}
 
 export function buildWorkoutSegments(
   exercises: ExerciseItem[],
@@ -125,16 +319,7 @@ export function startWorkoutEngine(
       isPaused: false,
       elapsedWorkoutSeconds: 0,
     },
-    events: [
-      {
-        type: 'speak_prep',
-        exerciseName: first.exercise.nameVi,
-        hackCue: first.exercise.hackCue,
-        side: first.side,
-        setNumber: first.setNumber,
-        totalSets: first.totalSets,
-      },
-    ],
+    events: [speakPrepEvent(first)],
   };
 }
 
@@ -189,17 +374,7 @@ export function skipCurrentPhase(
         remainingSeconds: current.holdSeconds,
         phaseTotalSeconds: current.holdSeconds,
       },
-      events: [
-        {
-          type: 'chime_start',
-          exerciseName: current.exercise.nameVi,
-          hackCue: current.exercise.hackCue,
-          side: current.side,
-          setNumber: current.setNumber,
-          totalSets: current.totalSets,
-          isDynamic: current.exercise.method === 'dynamic',
-        },
-      ],
+      events: [chimeStartEvent(current)],
     };
   }
 
@@ -228,16 +403,7 @@ export function skipCurrentPhase(
         remainingSeconds: PREPARE_SECONDS,
         phaseTotalSeconds: PREPARE_SECONDS,
       },
-      events: [
-        {
-          type: 'speak_prep',
-          exerciseName: nextSegment.exercise.nameVi,
-          hackCue: nextSegment.exercise.hackCue,
-          side: nextSegment.side,
-          setNumber: nextSegment.setNumber,
-          totalSets: nextSegment.totalSets,
-        },
-      ],
+      events: [speakPrepEvent(nextSegment)],
     };
   }
 
@@ -252,16 +418,7 @@ export function skipCurrentPhase(
         remainingSeconds: PREPARE_SECONDS,
         phaseTotalSeconds: PREPARE_SECONDS,
       },
-      events: [
-        {
-          type: 'speak_prep',
-          exerciseName: nextSegment.exercise.nameVi,
-          hackCue: nextSegment.exercise.hackCue,
-          side: nextSegment.side,
-          setNumber: nextSegment.setNumber,
-          totalSets: nextSegment.totalSets,
-        },
-      ],
+      events: [speakPrepEvent(nextSegment)],
     };
   }
 
@@ -273,17 +430,7 @@ export function skipCurrentPhase(
       remainingSeconds: nextSegment.holdSeconds,
       phaseTotalSeconds: nextSegment.holdSeconds,
     },
-    events: [
-      {
-        type: 'chime_start',
-        exerciseName: nextSegment.exercise.nameVi,
-        hackCue: nextSegment.exercise.hackCue,
-        side: nextSegment.side,
-        setNumber: nextSegment.setNumber,
-        totalSets: nextSegment.totalSets,
-        isDynamic: nextSegment.exercise.method === 'dynamic',
-      },
-    ],
+    events: [chimeStartEvent(nextSegment)],
   };
 }
 
@@ -313,7 +460,13 @@ export function tickWorkoutSecond(
       state.phaseTotalSeconds >= 14 &&
       nextRemaining === Math.floor(state.phaseTotalSeconds / 2)
     ) {
-      events.push({ type: 'beep_halfway' });
+      events.push({
+        type: 'beep_halfway',
+        exerciseId: current.exercise.id,
+        exerciseName: current.exercise.nameVi,
+        setNumber: current.setNumber,
+        totalSets: current.totalSets,
+      });
     }
 
     // 3-2-1 countdown beeps
@@ -333,15 +486,7 @@ export function tickWorkoutSecond(
 
   // Phase reached 0 -> transition automatically
   if (state.phase === 'prepare') {
-    events.push({
-      type: 'chime_start',
-      exerciseName: current.exercise.nameVi,
-      hackCue: current.exercise.hackCue,
-      side: current.side,
-      setNumber: current.setNumber,
-      totalSets: current.totalSets,
-      isDynamic: current.exercise.method === 'dynamic',
-    });
+    events.push(chimeStartEvent(current));
     return {
       state: {
         ...state,
@@ -371,11 +516,8 @@ export function tickWorkoutSecond(
     }
 
     const nextSegment = state.segments[nextIndex];
-    const nextLabel = nextSegment.side
-      ? `${nextSegment.exercise.nameVi} (${formatSideLabel(nextSegment.exercise, nextSegment.side)} · Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`
-      : `${nextSegment.exercise.nameVi} (Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`;
 
-    events.push({ type: 'tone_rest', nextLabel });
+    events.push(toneRestEvent(nextSegment, current.exercise.id));
     return {
       state: {
         ...state,
@@ -408,14 +550,7 @@ export function tickWorkoutSecond(
   const isNewExercise = nextSegment.exerciseIndex !== current.exerciseIndex;
 
   if (isNewExercise) {
-    events.push({
-      type: 'speak_prep',
-      exerciseName: nextSegment.exercise.nameVi,
-      hackCue: nextSegment.exercise.hackCue,
-      side: nextSegment.side,
-      setNumber: nextSegment.setNumber,
-      totalSets: nextSegment.totalSets,
-    });
+    events.push(speakPrepEvent(nextSegment));
     return {
       state: {
         ...state,
@@ -429,15 +564,7 @@ export function tickWorkoutSecond(
     };
   }
 
-  events.push({
-    type: 'chime_start',
-    exerciseName: nextSegment.exercise.nameVi,
-    hackCue: nextSegment.exercise.hackCue,
-    side: nextSegment.side,
-    setNumber: nextSegment.setNumber,
-    totalSets: nextSegment.totalSets,
-    isDynamic: nextSegment.exercise.method === 'dynamic',
-  });
+  events.push(chimeStartEvent(nextSegment));
   return {
     state: {
       ...state,

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Play,
   Sun,
@@ -40,11 +40,18 @@ import {
   getFacialDynamicDirective,
   getPersonalizedExercise,
   getProteinTargetGrams,
+  formatSideLabel,
+  formatTimerMmSs,
   getSessionPlan,
   getTimeAwareContext,
   getTodayDayId,
 } from '@/lib/scheduleLogic';
-import { getTodayMakeupBanner, logSatisfiesSession } from '@/lib/progressCalendar';
+import { restoreActiveWorkout } from '@/lib/workoutEngine';
+import {
+  formatDayMonth,
+  getTodayMakeupBanner,
+  logSatisfiesSession,
+} from '@/lib/progressCalendar';
 import { DAILY_TIPS } from '@/lib/knowledgeData';
 import { getLastBackupAt, shouldRemindBackup } from '@/lib/storage';
 import { useClientNowMs } from '@/lib/useClientNow';
@@ -57,6 +64,7 @@ interface TodayDashboardProps {
   onGoToSchedule: () => void;
   onGoToKnowledge: () => void;
   onGoToProgress: () => void;
+  onDiscardActiveWorkout: () => void;
 }
 
 export function TodayDashboard({
@@ -67,6 +75,7 @@ export function TodayDashboard({
   onGoToSchedule,
   onGoToKnowledge,
   onGoToProgress,
+  onDiscardActiveWorkout,
 }: TodayDashboardProps) {
   const nowMs = useClientNowMs();
   const now = nowMs !== null ? new Date(nowMs) : null;
@@ -146,6 +155,15 @@ export function TodayDashboard({
       )
     : null;
 
+  const resumeWorkout = useMemo(
+    () =>
+      appState.activeWorkout
+        ? restoreActiveWorkout(appState.activeWorkout)
+        : null,
+    [appState.activeWorkout]
+  );
+  const resumeCheckpoint = resumeWorkout ? appState.activeWorkout : null;
+
   const tipIndex = (() => {
     const start = new Date(effectiveNow.getFullYear(), 0, 0);
     const dayOfYear = Math.floor(
@@ -194,6 +212,83 @@ export function TodayDashboard({
           </span>
         </div>
       </header>
+
+      {/* In-progress workout resume card */}
+      {resumeWorkout && resumeCheckpoint && (
+        <section
+          aria-label="Tiếp tục buổi tập đang dở"
+          data-testid="resume-workout-card"
+          className="rounded-2xl bg-emerald-500/10 border border-emerald-500/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-emerald-200">
+                Buổi tập đang dở — tiếp tục đúng chỗ anh đang dừng
+              </p>
+              <p className="text-xs text-slate-200 leading-relaxed">
+                <strong>{getDayPlan(resumeCheckpoint.dayId).dayName}</strong> ·{' '}
+                <strong>{resumeWorkout.segment.exercise.nameVi}</strong>
+                {resumeWorkout.segment.side
+                  ? ` — ${formatSideLabel(
+                      resumeWorkout.segment.exercise,
+                      resumeWorkout.segment.side
+                    )}`
+                  : ''}{' '}
+                · Hiệp {resumeWorkout.segment.setNumber}/
+                {resumeWorkout.segment.totalSets} ·{' '}
+                {resumeCheckpoint.phase === 'rest'
+                  ? 'đang nghỉ'
+                  : resumeCheckpoint.phase === 'prepare'
+                  ? 'đang chuẩn bị'
+                  : 'đang giữ'}
+                , còn{' '}
+                <strong className="tabular-nums">
+                  {formatTimerMmSs(resumeCheckpoint.remainingSeconds)}
+                </strong>
+                {resumeCheckpoint.targetDateKey
+                  ? ` · cho ngày ${formatDayMonth(resumeCheckpoint.targetDateKey)}`
+                  : ''}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Tiến độ trong buổi được lưu tự động khi anh chuyển tab hoặc khóa máy.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                onStartSession(
+                  resumeCheckpoint.dayId,
+                  resumeCheckpoint.sessionType,
+                  resumeCheckpoint.targetDateKey
+                )
+              }
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Tiếp tục buổi tập</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  typeof window === 'undefined' ||
+                  window.confirm('Bỏ tiến độ buổi tập đang dở và bắt đầu lại từ đầu?')
+                ) {
+                  onDiscardActiveWorkout();
+                }
+              }}
+              className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-transparent hover:bg-slate-800/70 border border-[#1F2937] text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Bỏ buổi đang dở
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Backup reminder: localStorage is device-local; changing phones requires a backup code/file */}
       {backupReminder && (

@@ -1,4 +1,12 @@
 import type { WorkoutCueEvent } from './workoutEngine';
+import {
+  COMPLETE_SPEECH,
+  buildAfterRestPrepSpeech,
+  buildHalfwaySpeech,
+  buildPrepSpeech,
+  buildRestSpeech,
+  buildStartSpeech,
+} from './exerciseCoaching';
 
 let audioCtx: AudioContext | null = null;
 
@@ -85,25 +93,43 @@ export function playCompleteFanfare(): void {
   playTone(1046.5, 0.42, 'sine', 0.28, 0.44);
 }
 
-export function speakVietnamese(text: string): void {
+let lastPrepAt = 0;
+let lastPrepExerciseId = '';
+let lastRestNextExerciseId = '';
+let lastRestAt = 0;
+let lastSpeechText = '';
+
+export function getLastSpokenText(): string {
+  return lastSpeechText;
+}
+
+export function speakVietnamese(
+  text: string,
+  options: { interrupt?: boolean } = {}
+): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     const synth = window.speechSynthesis;
-    synth.cancel();
+    const interrupt = options.interrupt !== false;
+    if (interrupt) synth.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'vi-VN';
-    utterance.rate = 1.03;
-    utterance.pitch = 1.0;
+    utterance.rate = 1.02;
+    // Slightly brighter pitch for a warm, sweet girlfriend-coach tone.
+    utterance.pitch = 1.08;
 
     const voices = synth.getVoices();
-    const viVoice = voices.find((v) =>
+    const viVoices = voices.filter((v) =>
       v.lang.toLowerCase().startsWith('vi')
     );
+    const viVoice =
+      viVoices.find((v) => v.lang.toLowerCase().includes('vn')) ?? viVoices[0];
     if (viVoice) {
       utterance.voice = viVoice;
     }
 
+    lastSpeechText = text;
     synth.speak(utterance);
   } catch {
     // Graceful silent fallback when SpeechSynthesis is unavailable
@@ -128,39 +154,87 @@ export function dispatchWorkoutCues(
       case 'beep_countdown':
         if (options.soundEnabled) playCountdownBeep(ev.secondsLeft);
         break;
-      case 'chime_start':
+      case 'chime_start': {
         if (options.soundEnabled) playStartChime();
         if (options.voiceEnabled) {
-          const sideText = ev.side ? ` bên ${ev.side}` : '';
-          const verb = ev.isDynamic ? 'Bắt đầu tập' : 'Bắt đầu giữ';
-          speakVietnamese(`${verb}${sideText}! ${ev.hackCue}`);
+          const text = buildStartSpeech(
+            ev.exerciseId,
+            ev.exerciseName,
+            ev.side,
+            ev.setNumber
+          );
+          // If the setup sentence for this exact exercise is still playing,
+          // queue the action+cheer instead of cutting the posture guide off.
+          const followPrep =
+            lastPrepExerciseId === ev.exerciseId &&
+            Date.now() - lastPrepAt < 8000;
+          speakVietnamese(text, { interrupt: !followPrep });
+          lastPrepExerciseId = '';
         }
         break;
+      }
       case 'beep_halfway':
         if (options.soundEnabled) playHalfwayBeep();
         if (options.voiceEnabled) {
-          speakVietnamese('Đã qua nửa thời gian! Giữ chắc nhịp thở.');
+          // Queue after any in-flight posture/action sentence instead of cutting it off.
+          speakVietnamese(buildHalfwaySpeech(ev.exerciseId, ev.setNumber), {
+            interrupt: false,
+          });
         }
         break;
-      case 'tone_rest':
+      case 'tone_rest': {
         if (options.soundEnabled) playRestTone();
+        const isNewExercise = ev.nextExerciseId !== ev.fromExerciseId;
         if (options.voiceEnabled) {
-          speakVietnamese(`Thả lỏng nghỉ ngơi. Tiếp theo: ${ev.nextLabel}`);
-        }
-        break;
-      case 'speak_prep':
-        if (options.soundEnabled) playCountdownBeep(2);
-        if (options.voiceEnabled) {
-          const sideText = ev.side ? `, bên ${ev.side}` : '';
+          lastRestNextExerciseId = isNewExercise ? ev.nextExerciseId : '';
+          lastRestAt = Date.now();
           speakVietnamese(
-            `Chuẩn bị vào tư thế: ${ev.exerciseName}${sideText}. Hiệp ${ev.setNumber}.`
+            buildRestSpeech(
+              ev.nextExerciseId,
+              ev.nextExerciseName,
+              ev.nextSide,
+              ev.nextSetNumber,
+              ev.nextTotalSets,
+              !isNewExercise
+            )
           );
         }
         break;
+      }
+      case 'speak_prep': {
+        if (options.soundEnabled) playCountdownBeep(2);
+        if (options.voiceEnabled) {
+          const now = Date.now();
+          lastPrepAt = now;
+          lastPrepExerciseId = ev.exerciseId;
+          // The rest preview already read the full setup for this new exercise;
+          // keep the 5s prepare cue short so it does not repeat or get cut off.
+          const setupReadInRest =
+            lastRestNextExerciseId === ev.exerciseId && now - lastRestAt < 60000;
+          if (setupReadInRest) lastRestNextExerciseId = '';
+          speakVietnamese(
+            setupReadInRest
+              ? buildAfterRestPrepSpeech(
+                  ev.exerciseName,
+                  ev.side,
+                  ev.setNumber,
+                  ev.totalSets
+                )
+              : buildPrepSpeech(
+                  ev.exerciseId,
+                  ev.exerciseName,
+                  ev.side,
+                  ev.setNumber,
+                  ev.totalSets
+                )
+          );
+        }
+        break;
+      }
       case 'fanfare_complete':
         if (options.soundEnabled) playCompleteFanfare();
         if (options.voiceEnabled) {
-          speakVietnamese('Xuất sắc! Bạn đã hoàn thành trọn vẹn buổi tập hôm nay.');
+          speakVietnamese(COMPLETE_SPEECH);
         }
         break;
     }

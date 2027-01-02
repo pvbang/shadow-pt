@@ -1,4 +1,6 @@
 import type {
+  ActiveWorkoutCheckpoint,
+  ActiveWorkoutPhase,
   BodyMetricEntry,
   CompletedSessionLog,
   DayId,
@@ -34,6 +36,7 @@ export function getDefaultShadowPtState(startDate = ''): ShadowPtState {
     programStartDate: startDate,
     heightCm: 169,
     startWeightKg: 63,
+    activeWorkout: null,
   };
 }
 
@@ -100,6 +103,82 @@ function sanitizeSessions(raw: unknown): CompletedSessionLog[] {
   return out;
 }
 
+function sanitizeActiveWorkout(raw: unknown): ActiveWorkoutCheckpoint | null {
+  if (!isRecord(raw)) return null;
+  const dayId = Number(raw.dayId);
+  if (!Number.isInteger(dayId) || dayId < 1 || dayId > 7) return null;
+  const sessionType: SessionType | null =
+    raw.sessionType === 'morning' || raw.sessionType === 'evening'
+      ? raw.sessionType
+      : null;
+  if (!sessionType) return null;
+  const scheduleMode: ScheduleMode | null =
+    raw.scheduleMode === 'single' || raw.scheduleMode === 'split'
+      ? raw.scheduleMode
+      : null;
+  if (!scheduleMode) return null;
+  const phase: ActiveWorkoutPhase | null =
+    raw.phase === 'prepare' || raw.phase === 'work' || raw.phase === 'rest'
+      ? raw.phase
+      : null;
+  if (!phase) return null;
+  const facialTightSide: FacialTightSide =
+    raw.facialTightSide === 'left' ||
+    raw.facialTightSide === 'right' ||
+    raw.facialTightSide === 'unknown'
+      ? raw.facialTightSide
+      : 'unknown';
+  const segmentId =
+    typeof raw.segmentId === 'string' && raw.segmentId.trim()
+      ? raw.segmentId.trim()
+      : '';
+  if (!segmentId) return null;
+  const segmentIndex = Number(raw.currentSegmentIndex);
+  const remaining = Number(raw.remainingSeconds);
+  const phaseTotal = Number(raw.phaseTotalSeconds);
+  const elapsed = Number(raw.elapsedWorkoutSeconds);
+  const overload = Number(raw.overloadBonusSeconds);
+  if (
+    !Number.isInteger(segmentIndex) ||
+    segmentIndex < 0 ||
+    segmentIndex > 500 ||
+    !Number.isFinite(remaining) ||
+    remaining < 0 ||
+    remaining > 24 * 3600 ||
+    !Number.isFinite(phaseTotal) ||
+    phaseTotal < 0 ||
+    phaseTotal > 24 * 3600 ||
+    !Number.isFinite(elapsed) ||
+    elapsed < 0 ||
+    elapsed > 7 * 24 * 3600
+  ) {
+    return null;
+  }
+  const targetDateKey =
+    typeof raw.targetDateKey === 'string' && isValidDateKey(raw.targetDateKey)
+      ? raw.targetDateKey
+      : undefined;
+  return {
+    dayId: dayId as DayId,
+    // Single mode only ever runs the merged evening slot.
+    sessionType: scheduleMode === 'single' ? 'evening' : sessionType,
+    ...(targetDateKey ? { targetDateKey } : {}),
+    scheduleMode,
+    facialTightSide,
+    overloadBonusSeconds: Number.isFinite(overload)
+      ? Math.max(0, Math.min(30, Math.round(overload)))
+      : 0,
+    segmentId,
+    currentSegmentIndex: segmentIndex,
+    phase,
+    remainingSeconds: Math.round(remaining),
+    phaseTotalSeconds: Math.round(phaseTotal),
+    elapsedWorkoutSeconds: Math.round(elapsed),
+    updatedAt:
+      typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date(0).toISOString(),
+  };
+}
+
 function sanitizeMetrics(raw: unknown): BodyMetricEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: BodyMetricEntry[] = [];
@@ -148,9 +227,22 @@ export function normalizeShadowPtState(
       : defaults.facialTightSide;
 
   const overload = Number(raw.overloadBonusSeconds);
+  const normalizedOverload = Number.isFinite(overload)
+    ? Math.max(0, Math.min(30, Math.round(overload)))
+    : defaults.overloadBonusSeconds;
   const rkc = Number(raw.rkcMaxHoldBestSeconds);
   const heightCm = Number(raw.heightCm);
   const startWeightKg = Number(raw.startWeightKg);
+  // A checkpoint only makes sense when its plan-shaping settings match the saved
+  // top-level state; otherwise segments would be rebuilt from different inputs.
+  const rawActiveWorkout = sanitizeActiveWorkout(raw.activeWorkout);
+  const activeWorkout =
+    rawActiveWorkout &&
+    rawActiveWorkout.scheduleMode === scheduleMode &&
+    rawActiveWorkout.facialTightSide === tightSide &&
+    rawActiveWorkout.overloadBonusSeconds === normalizedOverload
+      ? rawActiveWorkout
+      : null;
   const customYoutubeUrls: Record<string, string> = {};
   if (isRecord(raw.customYoutubeUrls)) {
     for (const [key, value] of Object.entries(raw.customYoutubeUrls)) {
@@ -166,9 +258,7 @@ export function normalizeShadowPtState(
     customYoutubeUrls,
     scheduleMode,
     facialTightSide: tightSide,
-    overloadBonusSeconds: Number.isFinite(overload)
-      ? Math.max(0, Math.min(30, Math.round(overload)))
-      : defaults.overloadBonusSeconds,
+    overloadBonusSeconds: normalizedOverload,
     bodyMetrics: Array.isArray(raw.bodyMetrics)
       ? sanitizeMetrics(raw.bodyMetrics)
       : defaults.bodyMetrics,
@@ -191,6 +281,7 @@ export function normalizeShadowPtState(
       Number.isFinite(startWeightKg) && startWeightKg >= 30 && startWeightKg <= 200
         ? Math.round(startWeightKg * 10) / 10
         : defaults.startWeightKg,
+    activeWorkout,
   };
 }
 
@@ -399,6 +490,7 @@ export function importShadowPtStateJson(text: string): ShadowPtState {
     'overloadBonusSeconds',
     'bodyMetrics',
     'programStartDate',
+    'activeWorkout',
   ];
   const looksLikeShadowState = knownKeys.some((key) => key in stateCandidate);
   if (!looksLikeShadowState) {

@@ -11,6 +11,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import type {
+  ActiveWorkoutCheckpoint,
   BodyMetricEntry,
   DayId,
   ExerciseItem,
@@ -20,6 +21,7 @@ import type {
   SessionType,
   ShadowPtState,
 } from '@/lib/types';
+import { restoreActiveWorkout } from '@/lib/workoutEngine';
 import {
   getDefaultShadowPtState,
   loadShadowPtState,
@@ -74,16 +76,29 @@ export function ShadowPtApp() {
       if (cancelled) return;
       const loaded = loadShadowPtState();
       const todayKey = getDateKey(new Date());
-      setAppState(
-        loaded.programStartDate
+      const restored = loaded.activeWorkout
+        ? restoreActiveWorkout(loaded.activeWorkout)
+        : null;
+      const normalized: ShadowPtState = {
+        ...(loaded.programStartDate
           ? loaded
-          : { ...loaded, programStartDate: todayKey }
-      );
-      setPlayerDayId(getTodayDayId());
-      setPlayerSessionType(
-        getTimeAwareContext(new Date(), loaded.scheduleMode).highlightedSession
-      );
-      setPlayerTargetDate(null);
+          : { ...loaded, programStartDate: todayKey }),
+        // Drop stale checkpoints whose segment no longer exists in the plan.
+        activeWorkout: restored ? loaded.activeWorkout : null,
+      };
+      setAppState(normalized);
+      if (restored && normalized.activeWorkout) {
+        const cp = normalized.activeWorkout;
+        setPlayerDayId(cp.dayId);
+        setPlayerSessionType(cp.sessionType);
+        setPlayerTargetDate(cp.targetDateKey ?? null);
+      } else {
+        setPlayerDayId(getTodayDayId());
+        setPlayerSessionType(
+          getTimeAwareContext(new Date(), loaded.scheduleMode).highlightedSession
+        );
+        setPlayerTargetDate(null);
+      }
       setHydrated(true);
     });
     return () => {
@@ -133,9 +148,48 @@ export function ShadowPtApp() {
       setPlayerDayId(dayId);
       setPlayerSessionType(sessionType);
       setPlayerTargetDate(null);
+      // Browsing another day/slot keeps any saved workout; it is only replaced
+      // after an explicit start confirmation, discard, reset or completion.
     },
     []
   );
+
+  const handleWorkoutCheckpointChange = useCallback(
+    (checkpoint: ActiveWorkoutCheckpoint | null) => {
+      setAppState((prev) => {
+        const cur = prev.activeWorkout;
+        if (!checkpoint) {
+          return cur === null ? prev : { ...prev, activeWorkout: null };
+        }
+        if (
+          cur &&
+          cur.dayId === checkpoint.dayId &&
+          cur.sessionType === checkpoint.sessionType &&
+          (cur.targetDateKey ?? null) === (checkpoint.targetDateKey ?? null) &&
+          cur.scheduleMode === checkpoint.scheduleMode &&
+          cur.facialTightSide === checkpoint.facialTightSide &&
+          cur.overloadBonusSeconds === checkpoint.overloadBonusSeconds &&
+          cur.segmentId === checkpoint.segmentId &&
+          cur.currentSegmentIndex === checkpoint.currentSegmentIndex &&
+          cur.phase === checkpoint.phase &&
+          cur.remainingSeconds === checkpoint.remainingSeconds &&
+          cur.phaseTotalSeconds === checkpoint.phaseTotalSeconds &&
+          cur.elapsedWorkoutSeconds === checkpoint.elapsedWorkoutSeconds
+        ) {
+          return prev;
+        }
+        return { ...prev, activeWorkout: checkpoint };
+      });
+    },
+    []
+  );
+
+  const handleDiscardActiveWorkout = useCallback(() => {
+    setAppState((prev) =>
+      prev.activeWorkout ? { ...prev, activeWorkout: null } : prev
+    );
+    setPlayerTargetDate(null);
+  }, []);
 
   const handleToggleHabit = useCallback((dateKey: string, habitId: string) => {
     setAppState((prev) => {
@@ -176,11 +230,28 @@ export function ShadowPtApp() {
   }, []);
 
   const handleUpdateFacialSide = useCallback((side: FacialTightSide) => {
-    setAppState((prev) => ({ ...prev, facialTightSide: side }));
+    // Changing body-side personalization rebuilds segments, so old coordinates are stale.
+    setAppState((prev) =>
+      prev.facialTightSide === side
+        ? prev
+        : {
+            ...prev,
+            facialTightSide: side,
+            activeWorkout: null,
+          }
+    );
   }, []);
 
   const handleUpdateScheduleMode = useCallback((mode: ScheduleMode) => {
-    setAppState((prev) => ({ ...prev, scheduleMode: mode }));
+    setAppState((prev) =>
+      prev.scheduleMode === mode
+        ? prev
+        : {
+            ...prev,
+            scheduleMode: mode,
+            activeWorkout: null,
+          }
+    );
     setPlayerDayId(getTodayDayId());
     setPlayerSessionType(
       getTimeAwareContext(new Date(), mode).highlightedSession
@@ -189,10 +260,17 @@ export function ShadowPtApp() {
   }, []);
 
   const handleUpdateOverload = useCallback((bonusSeconds: number) => {
-    setAppState((prev) => ({
-      ...prev,
-      overloadBonusSeconds: Math.max(0, Math.min(30, bonusSeconds)),
-    }));
+    // Overload changes hold durations inside segments; discard stale checkpoint.
+    const clamped = Math.max(0, Math.min(30, bonusSeconds));
+    setAppState((prev) =>
+      prev.overloadBonusSeconds === clamped
+        ? prev
+        : {
+            ...prev,
+            overloadBonusSeconds: clamped,
+            activeWorkout: null,
+          }
+    );
   }, []);
 
   const handleAddBodyMetric = useCallback(
@@ -229,10 +307,24 @@ export function ShadowPtApp() {
   }, []);
 
   const handleImportState = useCallback((imported: ShadowPtState) => {
-    setAppState(imported);
+    const restored = imported.activeWorkout
+      ? restoreActiveWorkout(imported.activeWorkout)
+      : null;
+    const next: ShadowPtState = {
+      ...imported,
+      activeWorkout: restored ? imported.activeWorkout : null,
+    };
+    setAppState(next);
     setPlayerSessionType(
       getTimeAwareContext(new Date(), imported.scheduleMode).highlightedSession
     );
+    if (restored && next.activeWorkout) {
+      setPlayerDayId(next.activeWorkout.dayId);
+      setPlayerSessionType(next.activeWorkout.sessionType);
+      setPlayerTargetDate(next.activeWorkout.targetDateKey ?? null);
+    } else {
+      setPlayerTargetDate(null);
+    }
   }, []);
 
   const handleUpdateProfile = useCallback(
@@ -267,6 +359,7 @@ export function ShadowPtApp() {
         );
         return {
           ...prev,
+          activeWorkout: null,
           completedSessions: upsertCompletedSession(prev.completedSessions, {
             id: `sess-${Date.now()}`,
             date: todayKey,
@@ -292,8 +385,13 @@ export function ShadowPtApp() {
 
   const navTo = useCallback(
     (tab: NavTab) => {
-      if (activeTab === 'workout' && tab !== 'workout') {
-        // Leaving the player resets any finished/abandoned makeup context.
+      if (
+        activeTab === 'workout' &&
+        tab !== 'workout' &&
+        !appState.activeWorkout
+      ) {
+        // Leaving after completion/idle resets any finished makeup context.
+        // An in-progress session keeps its makeup/advance target for resume.
         setPlayerTargetDate(null);
       }
       setActiveTab(tab);
@@ -301,7 +399,7 @@ export function ShadowPtApp() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [activeTab]
+    [activeTab, appState.activeWorkout]
   );
 
   return (
@@ -398,6 +496,7 @@ export function ShadowPtApp() {
                   onGoToSchedule={() => navTo('schedule')}
                   onGoToKnowledge={() => navTo('knowledge')}
                   onGoToProgress={() => navTo('progress')}
+                  onDiscardActiveWorkout={handleDiscardActiveWorkout}
                 />
               )}
 
@@ -413,6 +512,7 @@ export function ShadowPtApp() {
                   onToggleVoice={handleToggleVoice}
                   onOpenVideo={setVideoModalExercise}
                   onSessionCompleted={handleSessionCompleted}
+                  onCheckpointChange={handleWorkoutCheckpointChange}
                   onBackToToday={() => {
                     setPlayerTargetDate(null);
                     navTo('today');

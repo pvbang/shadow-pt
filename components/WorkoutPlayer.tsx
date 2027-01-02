@@ -23,6 +23,7 @@ import {
   ChevronDown,
   ChevronUp,
   RotateCcw as MakeupIcon,
+  Heart,
 } from 'lucide-react';
 import type {
   DayId,
@@ -43,18 +44,31 @@ import { formatDayMonth } from '@/lib/progressCalendar';
 import {
   addExtraTime,
   createInitialWorkoutState,
+  createWorkoutCheckpoint,
+  isCheckpointCompatible,
+  restoreWorkoutState,
   setPausedWorkout,
   skipCurrentPhase,
   startWorkoutEngine,
   tickWorkoutSecond,
   togglePauseWorkout,
+  type WorkoutCheckpointMeta,
   type WorkoutEngineState,
 } from '@/lib/workoutEngine';
 import {
   dispatchWorkoutCues,
   primeAudioEngine,
+  speakVietnamese,
   stopSpeech,
 } from '@/lib/audioEngine';
+import {
+  COMPLETE_SPEECH,
+  RESUME_SPEECH,
+  buildPrepSpeech,
+  buildRestSpeech,
+  buildStartSpeech,
+  getExerciseCoaching,
+} from '@/lib/exerciseCoaching';
 import { ExercisePoseSvg } from './ExercisePoseSvg';
 
 interface WorkoutPlayerProps {
@@ -73,6 +87,7 @@ interface WorkoutPlayerProps {
     totalSeconds: number,
     forDateKey?: string
   ) => void;
+  onCheckpointChange: (checkpoint: ReturnType<typeof createWorkoutCheckpoint>) => void;
   onBackToToday: () => void;
 }
 
@@ -90,6 +105,7 @@ export function WorkoutPlayer({
   onToggleVoice,
   onOpenVideo,
   onSessionCompleted,
+  onCheckpointChange,
   onBackToToday,
 }: WorkoutPlayerProps) {
   const dayPlan = getDayPlan(selectedDayId);
@@ -104,27 +120,118 @@ export function WorkoutPlayer({
   const isMakeupSession = Boolean(targetDateKey && targetDateKey < todayKey);
   const isAdvanceSession = Boolean(targetDateKey && targetDateKey > todayKey);
 
-  const [engine, setEngine] = useState<WorkoutEngineState>(() =>
-    createInitialWorkoutState(
+  const checkpointMeta = useMemo<WorkoutCheckpointMeta>(
+    () => ({
+      dayId: selectedDayId,
+      sessionType: effectiveSessionType,
+      targetDateKey: targetDateKey ?? null,
+      scheduleMode,
+      facialTightSide: appState.facialTightSide,
+      overloadBonusSeconds: appState.overloadBonusSeconds,
+    }),
+    [
+      selectedDayId,
+      effectiveSessionType,
+      targetDateKey,
+      scheduleMode,
+      appState.facialTightSide,
+      appState.overloadBonusSeconds,
+    ]
+  );
+
+  const [engine, setEngine] = useState<WorkoutEngineState>(() => {
+    const cp = appState.activeWorkout;
+    if (isCheckpointCompatible(cp, checkpointMeta)) {
+      const restored = restoreWorkoutState(
+        session.exercises,
+        appState.facialTightSide,
+        appState.overloadBonusSeconds,
+        cp
+      );
+      if (restored) return restored;
+    }
+    return createInitialWorkoutState(
       session.exercises,
       appState.facialTightSide,
       appState.overloadBonusSeconds
-    )
+    );
+  });
+  const [showResumeNotice, setShowResumeNotice] = useState(
+    () => engine.isPaused && engine.phase !== 'idle' && engine.phase !== 'complete'
   );
   const [stepsOpenFor, setStepsOpenFor] = useState<string | null>(null);
 
   const hasLoggedCompletionRef = useRef(false);
   const soundEnabledRef = useRef(appState.soundEnabled);
   const voiceEnabledRef = useRef(appState.voiceEnabled);
+  const latestEngineRef = useRef(engine);
+  const latestMetaRef = useRef(checkpointMeta);
+  const onCheckpointRef = useRef(onCheckpointChange);
+  // True once this player instance has created/restored a checkpoint, so merely
+  // viewing another day/session never deletes a workout saved elsewhere.
+  const ownsCheckpointRef = useRef(
+    engine.phase !== 'idle' && engine.phase !== 'complete'
+  );
 
   useEffect(() => {
     soundEnabledRef.current = appState.soundEnabled;
     voiceEnabledRef.current = appState.voiceEnabled;
   }, [appState.soundEnabled, appState.voiceEnabled]);
 
-  // Cleanup speech on unmount
+  // Save a resumable checkpoint on every tick/phase change; keep refs fresh for unmount cleanup.
   useEffect(() => {
-    return () => stopSpeech();
+    latestEngineRef.current = engine;
+    latestMetaRef.current = checkpointMeta;
+    onCheckpointRef.current = onCheckpointChange;
+    const checkpoint = createWorkoutCheckpoint(engine, checkpointMeta);
+    if (checkpoint) {
+      ownsCheckpointRef.current = true;
+      onCheckpointChange(checkpoint);
+    } else if (ownsCheckpointRef.current) {
+      ownsCheckpointRef.current = false;
+      onCheckpointChange(null);
+    }
+  }, [engine, checkpointMeta, onCheckpointChange]);
+
+  // Leaving the player: stop speech and persist the exact paused position.
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+      const checkpoint = createWorkoutCheckpoint(
+        latestEngineRef.current,
+        latestMetaRef.current
+      );
+      if (checkpoint) {
+        onCheckpointRef.current(checkpoint);
+      } else if (ownsCheckpointRef.current) {
+        ownsCheckpointRef.current = false;
+        onCheckpointRef.current(null);
+      }
+    };
+  }, []);
+
+  // Switching browser tabs/apps must not burn workout time invisibly.
+  useEffect(() => {
+    const pauseIfHidden = () => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
+      setEngine((prev) => {
+        if (
+          prev.phase === 'idle' ||
+          prev.phase === 'complete' ||
+          prev.isPaused
+        ) {
+          return prev;
+        }
+        stopSpeech();
+        return setPausedWorkout(prev, true);
+      });
+    };
+    document.addEventListener('visibilitychange', pauseIfHidden);
+    window.addEventListener('pagehide', pauseIfHidden);
+    return () => {
+      document.removeEventListener('visibilitychange', pauseIfHidden);
+      window.removeEventListener('pagehide', pauseIfHidden);
+    };
   }, []);
 
   // Keep screen awake while the timer is running (important on phones placed on the floor).
@@ -190,6 +297,7 @@ export function WorkoutPlayer({
   useEffect(() => {
     if (engine.phase === 'complete' && !hasLoggedCompletionRef.current) {
       hasLoggedCompletionRef.current = true;
+      setShowResumeNotice(false);
       onSessionCompleted(
         selectedDayId,
         effectiveSessionType,
@@ -208,8 +316,55 @@ export function WorkoutPlayer({
 
   const currentSegment = engine.segments[engine.currentSegmentIndex];
   const nextSegment = engine.segments[engine.currentSegmentIndex + 1];
+  const isResting = engine.phase === 'rest';
+  const isPreviewingNext = isResting && Boolean(nextSegment);
+  // During rest the whole HUD previews the exercise the user is about to do.
+  const focusSegment = isPreviewingNext ? nextSegment : currentSegment;
 
-  const stepsOpen = stepsOpenFor === currentSegment?.id;
+  const focusExercise = focusSegment?.exercise;
+  const coaching = getExerciseCoaching(focusExercise?.id ?? '');
+  const activeSide: 'left' | 'right' | null =
+    focusSegment?.side === 'Trái'
+      ? 'left'
+      : focusSegment?.side === 'Phải'
+      ? 'right'
+      : null;
+
+  const stepsOpen = stepsOpenFor === focusSegment?.id;
+
+  const coachLine = useMemo(() => {
+    if (engine.phase === 'complete' || !focusSegment || !currentSegment) {
+      return COMPLETE_SPEECH;
+    }
+    if (engine.phase === 'idle') {
+      return `${coaching.voice.setup} ${coaching.voice.cheers[0] ?? ''}`.trim();
+    }
+    if (isPreviewingNext) {
+      return buildRestSpeech(
+        focusSegment.exercise.id,
+        focusSegment.exercise.nameVi,
+        focusSegment.side,
+        focusSegment.setNumber,
+        focusSegment.totalSets,
+        focusSegment.exercise.id === currentSegment.exercise.id
+      );
+    }
+    if (engine.phase === 'prepare') {
+      return buildPrepSpeech(
+        focusSegment.exercise.id,
+        focusSegment.exercise.nameVi,
+        focusSegment.side,
+        focusSegment.setNumber,
+        focusSegment.totalSets
+      );
+    }
+    return buildStartSpeech(
+      focusSegment.exercise.id,
+      focusSegment.exercise.nameVi,
+      focusSegment.side,
+      focusSegment.setNumber
+    );
+  }, [engine.phase, focusSegment, currentSegment, coaching, isPreviewingNext]);
 
   const overallProgressRatio = useMemo(() => {
     if (engine.segments.length === 0) return 0;
@@ -255,8 +410,20 @@ export function WorkoutPlayer({
   );
 
   const handleStart = () => {
+    const existing = appState.activeWorkout;
+    if (
+      existing &&
+      !isCheckpointCompatible(existing, checkpointMeta) &&
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        'Anh đang có một buổi tập dở khác. Bắt đầu buổi mới sẽ thay thế tiến độ buổi cũ — vẫn tiếp tục?'
+      )
+    ) {
+      return;
+    }
     primeAudioEngine();
     hasLoggedCompletionRef.current = false;
+    setShowResumeNotice(false);
     const result = startWorkoutEngine(engine);
     setEngine(result.state);
     dispatchWorkoutCues(result.events, {
@@ -268,6 +435,7 @@ export function WorkoutPlayer({
   const handleRestart = () => {
     stopSpeech();
     hasLoggedCompletionRef.current = false;
+    setShowResumeNotice(false);
     setEngine(
       createInitialWorkoutState(
         session.exercises,
@@ -279,6 +447,7 @@ export function WorkoutPlayer({
 
   const handleSkip = () => {
     primeAudioEngine();
+    setShowResumeNotice(false);
     const result = skipCurrentPhase(engine);
     setEngine(result.state);
     dispatchWorkoutCues(result.events, {
@@ -293,6 +462,14 @@ export function WorkoutPlayer({
 
   const handleTogglePause = () => {
     primeAudioEngine();
+    const resuming =
+      engine.isPaused &&
+      engine.phase !== 'idle' &&
+      engine.phase !== 'complete';
+    if (resuming) {
+      setShowResumeNotice(false);
+      if (voiceEnabledRef.current) speakVietnamese(RESUME_SPEECH);
+    }
     setEngine((prev) => togglePauseWorkout(prev));
   };
 
@@ -303,29 +480,38 @@ export function WorkoutPlayer({
     onOpenVideo(ex);
   };
 
+  const isPausedMiddle =
+    engine.isPaused &&
+    engine.phase !== 'idle' &&
+    engine.phase !== 'complete';
+
   const phaseMeta = (() => {
     switch (engine.phase) {
       case 'prepare':
         return {
-          label: 'VÀO TƯ THẾ CHUẨN BỊ',
+          label: isPausedMiddle ? 'ĐANG TẠM DỪNG' : 'VÀO TƯ THẾ CHUẨN BỊ',
           colorClass: 'text-amber-400',
           barClass: 'bg-amber-400',
           borderClass: 'border-amber-500/40',
         };
       case 'work':
         return {
-          label: engine.isPaused
-            ? 'ĐANG TẠM DỪNG'
+          label: isPausedMiddle
+            ? 'ĐANG TẠM DỪNG · BẤM TIẾP TỤC ĐỂ TẬP TIẾP'
             : currentSegment?.exercise.method === 'dynamic'
             ? 'ĐANG TẬP THEO NHỊP · ĐẾM NHỊP CỦA BẠN'
             : 'ĐANG GỒNG GIỮ CỰC ĐẠI',
-          colorClass: engine.isPaused ? 'text-slate-300' : 'text-emerald-400',
+          colorClass: isPausedMiddle ? 'text-slate-300' : 'text-emerald-400',
           barClass: 'bg-emerald-500',
-          borderClass: 'border-emerald-500/50',
+          borderClass: isPausedMiddle ? 'border-slate-500/50' : 'border-emerald-500/50',
         };
       case 'rest':
         return {
-          label: engine.isPaused ? 'ĐANG TẠM DỪNG' : 'NGHỈ PHỤC HỒI · THỞ ĐỀU',
+          label: isPausedMiddle
+            ? 'ĐANG TẠM DỪNG'
+            : isPreviewingNext
+            ? 'NGHỈ PHỤC HỒI · XEM TRƯỚC BÀI TIẾP THEO'
+            : 'NGHỈ PHỤC HỒI · THỞ ĐỀU',
           colorClass: 'text-amber-400',
           barClass: 'bg-amber-500',
           borderClass: 'border-amber-500/40',
@@ -449,6 +635,60 @@ export function WorkoutPlayer({
         </div>
       </div>
 
+      {/* Restored session notice */}
+      {showResumeNotice && isPausedMiddle && (
+        <div
+          className="rounded-xl bg-sky-500/10 border border-sky-500/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 text-xs text-sky-100"
+          role="status"
+          data-testid="resume-notice"
+        >
+          <div className="flex items-start gap-2.5 flex-1">
+            <RotateCcw className="w-4 h-4 shrink-0 mt-0.5 text-sky-300" />
+            <span>
+              {isPreviewingNext && focusSegment ? (
+                <>
+                  Đã khôi phục tiến độ đang dở: đang nghỉ phục hồi, bài tiếp theo{' '}
+                  <strong>
+                    {focusSegment.exercise.nameVi}
+                    {focusSegment.side
+                      ? ` — ${formatSideLabel(focusSegment.exercise, focusSegment.side)}`
+                      : ''}
+                  </strong>{' '}
+                  · Hiệp {focusSegment.setNumber}/{focusSegment.totalSets} · còn{' '}
+                  <strong className="tabular-nums">
+                    {formatTimerMmSs(engine.remainingSeconds)}
+                  </strong>
+                  . Bấm Tiếp tục để xem trước rồi tập đúng chỗ đang dừng nha!
+                </>
+              ) : (
+                <>
+                  Đã khôi phục tiến độ đang dở:{' '}
+                  <strong>
+                    {focusSegment?.exercise.nameVi}
+                    {focusSegment?.side
+                      ? ` — ${formatSideLabel(focusSegment.exercise, focusSegment.side)}`
+                      : ''}
+                  </strong>{' '}
+                  · Hiệp {focusSegment?.setNumber}/{focusSegment?.totalSets} · còn{' '}
+                  <strong className="tabular-nums">
+                    {formatTimerMmSs(engine.remainingSeconds)}
+                  </strong>
+                  . Bấm Tiếp tục để tập đúng chỗ đang dừng nha!
+                </>
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleTogglePause}
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#090D16] font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Tiếp tục ngay</span>
+          </button>
+        </div>
+      )}
+
       {/* Makeup / advance banner */}
       {isMakeupSession && targetDateKey && (
         <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 px-4 py-3 flex items-center gap-2.5 text-xs text-amber-200">
@@ -489,6 +729,9 @@ export function WorkoutPlayer({
                 ? `Buổi tập trước cho ngày ${formatDayMonth(targetDateKey)} đã được ghi nhận vào lịch. `
                 : 'Buổi tập đã được lưu vào lịch sử tiến độ và chuỗi ngày tập (Streak). '}
               Uống thêm nước lọc và giữ tư thế cổ thẳng.
+            </p>
+            <p className="text-xs sm:text-sm text-amber-200/90 max-w-lg mx-auto leading-relaxed">
+              {COMPLETE_SPEECH}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8 py-4 border-y border-[#1F2937] text-sm">
@@ -534,6 +777,7 @@ export function WorkoutPlayer({
           className={`rounded-2xl bg-[#111827] border ${phaseMeta.borderClass} p-4 sm:p-7 space-y-5 sm:space-y-6`}
           data-testid="workout-hud"
           data-phase={engine.phase}
+          data-preview-next={isPreviewingNext ? 'true' : 'false'}
         >
           {/* Session header + overall progress */}
           <div className="space-y-2">
@@ -559,19 +803,19 @@ export function WorkoutPlayer({
             </div>
           </div>
 
-          {currentSegment && (
+          {focusSegment && currentSegment && focusExercise && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 lg:items-start">
               {/* Giant Floor-Readable Countdown Column */}
-              <div className="lg:col-span-6 flex flex-col items-center text-center space-y-3 sm:space-y-4">
+              <div className="lg:col-span-5 flex flex-col items-center text-center space-y-3 sm:space-y-4">
                 <p
-                  className={`text-xs sm:text-base font-bold tracking-wider ${phaseMeta.colorClass}`}
+                  className={`text-xs sm:text-sm font-bold tracking-wider ${phaseMeta.colorClass}`}
                 >
                   {phaseMeta.label}
                 </p>
 
                 {/* Oversized Timer */}
                 <div
-                  className={`font-display text-[clamp(4.75rem,27vw,8.5rem)] leading-none font-bold tabular-nums tracking-tight ${
+                  className={`font-display text-[clamp(4.5rem,24vw,8rem)] leading-none font-bold tabular-nums tracking-tight ${
                     engine.phase === 'work'
                       ? 'text-emerald-400'
                       : engine.phase === 'rest' || engine.phase === 'prepare'
@@ -581,7 +825,7 @@ export function WorkoutPlayer({
                   data-testid="player-timer"
                 >
                   {engine.phase === 'idle'
-                    ? formatTimerMmSs(currentSegment.holdSeconds)
+                    ? formatTimerMmSs(focusSegment.holdSeconds)
                     : formatTimerMmSs(engine.remainingSeconds)}
                 </div>
 
@@ -595,21 +839,34 @@ export function WorkoutPlayer({
                   />
                 </div>
 
-                {/* Current Exercise Title & Set Info */}
-                <div className="space-y-1">
+                {/* Current (or upcoming, during rest) Exercise Title & Set Info */}
+                <div className="space-y-1.5 w-full" data-testid="focus-exercise">
+                  {isPreviewingNext && (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/40 px-2.5 py-1 text-[10px] font-bold tracking-wider text-amber-300">
+                        BÀI TIẾP THEO · XEM TRƯỚC
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        Vừa xong: {currentSegment.exercise.nameVi}
+                      </span>
+                    </div>
+                  )}
                   <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-50 text-balance">
-                    {currentSegment.exercise.nameVi}
-                    {currentSegment.side
-                      ? ` — ${formatSideLabel(currentSegment.exercise, currentSegment.side)}`
+                    {focusExercise.nameVi}
+                    {focusSegment.side
+                      ? ` — ${formatSideLabel(focusExercise, focusSegment.side)}`
                       : ''}
                   </h2>
                   <p className="text-xs text-slate-400">
-                    {currentSegment.exercise.nameEn} · Hiệp {currentSegment.setNumber}/
-                    {currentSegment.totalSets}
+                    {focusExercise.nameEn} · Hiệp {focusSegment.setNumber}/
+                    {focusSegment.totalSets}
+                    {isPreviewingNext
+                      ? ` · bắt đầu sau khi hết nhịp nghỉ ${formatTimerMmSs(engine.remainingSeconds)}`
+                      : ''}
                   </p>
-                  {currentSegment.exercise.prescription && (
+                  {focusExercise.prescription && (
                     <p className="text-xs sm:text-sm font-semibold text-amber-300 leading-relaxed max-w-md mx-auto">
-                      {currentSegment.exercise.prescription}
+                      {focusExercise.prescription}
                     </p>
                   )}
                 </div>
@@ -659,6 +916,7 @@ export function WorkoutPlayer({
                       <button
                         type="button"
                         onClick={handleTogglePause}
+                        data-testid="pause-resume-button"
                         className="min-h-[48px] px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D16] font-bold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {engine.isPaused ? (
@@ -705,12 +963,69 @@ export function WorkoutPlayer({
                 </div>
               </div>
 
-              {/* Right Column: Posture SVG, Hack Cue, Details, Video Guide, Up Next */}
-              <div className="lg:col-span-6 space-y-4 lg:border-l lg:border-[#1F2937] lg:pl-7">
-                <ExercisePoseSvg
-                  poseKey={currentSegment.exercise.poseKey}
-                  className="w-full h-36 sm:h-40"
-                />
+              {/* Right Column: 3D posture viewer, body guide, coach voice, details */}
+              <div className="lg:col-span-7 space-y-4 lg:border-l lg:border-[#1F2937] lg:pl-7">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-200">
+                      {isPreviewingNext
+                        ? 'Tư thế bài tiếp theo — kéo ngang để xoay 360°'
+                        : 'Mô hình 3D tư thế chuẩn — kéo ngang để xoay 360°'}
+                    </p>
+                  </div>
+                  <ExercisePoseSvg
+                    key={`${focusExercise.poseKey}-${activeSide ?? 'both'}`}
+                    poseKey={focusExercise.poseKey}
+                    side={activeSide}
+                    className="w-full h-72 sm:h-80"
+                  />
+                </div>
+
+                {/* Body-part posture guide */}
+                <div
+                  className="rounded-xl bg-[#090D16] border border-emerald-500/20 p-3.5 space-y-2.5"
+                  data-testid="body-guide"
+                >
+                  <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5" />
+                    <span>Tư thế chuẩn từng bộ phận</span>
+                  </p>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-lg bg-[#111827]/70 border border-[#1F2937] p-2.5">
+                      <dt className="font-bold text-slate-300 mb-0.5">Đầu &amp; cổ</dt>
+                      <dd className="text-slate-400 leading-relaxed">{coaching.bodyGuide.head}</dd>
+                    </div>
+                    <div className="rounded-lg bg-[#111827]/70 border border-[#1F2937] p-2.5">
+                      <dt className="font-bold text-slate-300 mb-0.5">Thân &amp; hông</dt>
+                      <dd className="text-slate-400 leading-relaxed">{coaching.bodyGuide.torso}</dd>
+                    </div>
+                    <div className="rounded-lg bg-[#111827]/70 border border-[#1F2937] p-2.5">
+                      <dt className="font-bold text-slate-300 mb-0.5">Tay</dt>
+                      <dd className="text-slate-400 leading-relaxed">{coaching.bodyGuide.arms}</dd>
+                    </div>
+                    <div className="rounded-lg bg-[#111827]/70 border border-[#1F2937] p-2.5">
+                      <dt className="font-bold text-slate-300 mb-0.5">Chân</dt>
+                      <dd className="text-slate-400 leading-relaxed">{coaching.bodyGuide.legs}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* Sweet coach voice line */}
+                <div
+                  className="rounded-xl bg-amber-500/[0.07] border border-amber-500/30 p-4 space-y-1.5"
+                  data-testid="coach-line"
+                >
+                  <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                    <Heart className="w-3.5 h-3.5 fill-current" />
+                    <span>PT dễ thương nhắn anh</span>
+                  </p>
+                  <p className="text-sm text-slate-100 leading-relaxed">{coachLine}</p>
+                  {focusExercise.breathingCue && (
+                    <p className="text-xs text-sky-300/90 leading-relaxed">
+                      Nhịp thở: {focusExercise.breathingCue}
+                    </p>
+                  )}
+                </div>
 
                 {/* Hack Cue */}
                 <div className="rounded-xl bg-[#090D16] border border-amber-500/25 p-4 space-y-1.5">
@@ -718,31 +1033,31 @@ export function WorkoutPlayer({
                     Mẹo &ldquo;Tà đạo&rdquo; (Điểm cần gồng)
                   </p>
                   <p className="text-sm text-slate-100 leading-relaxed">
-                    {currentSegment.exercise.hackCue}
+                    {focusExercise.hackCue}
                   </p>
                 </div>
 
                 {/* Benefit & breathing */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {currentSegment.exercise.benefit && (
+                  {focusExercise.benefit && (
                     <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5 space-y-1">
                       <p className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
                         <Target className="w-3.5 h-3.5" />
                         <span>Vì sao hiệu quả</span>
                       </p>
                       <p className="text-xs text-slate-300 leading-relaxed">
-                        {currentSegment.exercise.benefit}
+                        {focusExercise.benefit}
                       </p>
                     </div>
                   )}
-                  {currentSegment.exercise.breathingCue && (
+                  {focusExercise.breathingCue && (
                     <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5 space-y-1">
                       <p className="text-[11px] font-bold text-sky-400 flex items-center gap-1.5">
                         <Wind className="w-3.5 h-3.5" />
                         <span>Nhịp thở</span>
                       </p>
                       <p className="text-xs text-slate-300 leading-relaxed">
-                        {currentSegment.exercise.breathingCue}
+                        {focusExercise.breathingCue}
                       </p>
                     </div>
                   )}
@@ -755,26 +1070,26 @@ export function WorkoutPlayer({
                     <span>Lỗi sai cần tránh</span>
                   </p>
                   <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4 leading-relaxed">
-                    {currentSegment.exercise.mistakes.map((m, idx) => (
+                    {focusExercise.mistakes.map((m, idx) => (
                       <li key={idx}>{m}</li>
                     ))}
                   </ul>
                 </div>
 
                 {/* Steps toggle */}
-                {currentSegment.exercise.steps.length > 0 && (
+                {focusExercise.steps.length > 0 && (
                   <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5">
                     <button
                       type="button"
                       onClick={() =>
-                        setStepsOpenFor(stepsOpen ? null : currentSegment.id)
+                        setStepsOpenFor(stepsOpen ? null : focusSegment.id)
                       }
                       aria-expanded={stepsOpen}
                       className="w-full min-h-[32px] flex items-center justify-between gap-2 text-xs font-semibold text-emerald-400 cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <ListChecks className="w-3.5 h-3.5" />
-                        Hướng dẫn tư thế từng bước ({currentSegment.exercise.steps.length} bước)
+                        Hướng dẫn tư thế từng bước ({focusExercise.steps.length} bước)
                       </span>
                       {stepsOpen ? (
                         <ChevronUp className="w-4 h-4" />
@@ -784,7 +1099,7 @@ export function WorkoutPlayer({
                     </button>
                     {stepsOpen && (
                       <ol className="mt-2.5 space-y-1.5 text-xs text-slate-300 list-decimal pl-4 leading-relaxed">
-                        {currentSegment.exercise.steps.map((step, idx) => (
+                        {focusExercise.steps.map((step, idx) => (
                           <li key={idx}>{step}</li>
                         ))}
                       </ol>
@@ -797,7 +1112,7 @@ export function WorkoutPlayer({
                   <button
                     type="button"
                     onClick={() =>
-                      handleOpenVideoWhileTraining(currentSegment.exercise)
+                      handleOpenVideoWhileTraining(focusExercise)
                     }
                     className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-[#1F2937] text-slate-100 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
                   >
@@ -805,7 +1120,7 @@ export function WorkoutPlayer({
                     <span>Xem Video Chuẩn Động Tác</span>
                   </button>
 
-                  {nextSegment && (
+                  {!isPreviewingNext && nextSegment && (
                     <p className="text-xs text-slate-400 truncate max-w-full">
                       Tiếp theo:{' '}
                       <span className="text-slate-200 font-medium">

@@ -36,6 +36,7 @@ import {
 import { extractYoutubeVideoId } from '@/lib/youtube';
 import { useClientNowMs } from '@/lib/useClientNow';
 import { ExercisePoseSvg } from './ExercisePoseSvg';
+import { getExerciseCoaching } from '@/lib/exerciseCoaching';
 import { ProgramCalendar } from './ProgramCalendar';
 
 interface ScheduleRoadmapProps {
@@ -331,7 +332,12 @@ export function ScheduleRoadmap({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
                 {/* Minimalist SVG Pose Illustration */}
                 <div className="lg:col-span-4 space-y-3">
-                  <ExercisePoseSvg poseKey={ex.poseKey} className="w-full h-36" />
+                  <ExercisePoseSvg
+                    poseKey={ex.poseKey}
+                    side={ex.perSide ? 'left' : null}
+                    className="w-full h-56"
+                    autoPlay={false}
+                  />
                   <button
                     type="button"
                     onClick={() => onOpenVideo(ex)}
@@ -405,6 +411,37 @@ export function ScheduleRoadmap({
                         )}
                     </div>
                   </div>
+
+                  {/* Body-part posture guide */}
+                  {(() => {
+                    const guide = getExerciseCoaching(ex.id).bodyGuide;
+                    return (
+                      <div className="rounded-xl bg-[#090D16] border border-emerald-500/20 p-3.5 space-y-2">
+                        <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                          <Target className="w-3.5 h-3.5" />
+                          <span>Tư thế chuẩn từng bộ phận</span>
+                        </p>
+                        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                          <div>
+                            <dt className="font-bold text-slate-300">Đầu &amp; cổ</dt>
+                            <dd className="text-slate-400 leading-relaxed">{guide.head}</dd>
+                          </div>
+                          <div>
+                            <dt className="font-bold text-slate-300">Thân &amp; hông</dt>
+                            <dd className="text-slate-400 leading-relaxed">{guide.torso}</dd>
+                          </div>
+                          <div>
+                            <dt className="font-bold text-slate-300">Tay</dt>
+                            <dd className="text-slate-400 leading-relaxed">{guide.arms}</dd>
+                          </div>
+                          <div>
+                            <dt className="font-bold text-slate-300">Chân</dt>
+                            <dd className="text-slate-400 leading-relaxed">{guide.legs}</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    );
+                  })()}
 
                   {ex.benefit && (
                     <div className="rounded-xl bg-[#090D16] border border-[#1F2937] p-3.5 space-y-1">

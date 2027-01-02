@@ -21,37 +21,89 @@ export type PoseKey =
   | 'stomach-vacuum'
   | 'rkc-plank'
   | 'leg-hold-45'
-  | 'facial-combo'
-  | 'bottom-pushup'
-  | 'prayer-press'
-  | 'supine-elbow-press'
-  | 'bicep-self-resist'
-  | 'hollow-body'
-  | 'pseudo-planche'
-  | 'pike-hold'
-  | 'prone-ytw'
-  | 'hammer-self-resist'
-  | 'v-sit'
-  | 'wall-sit'
-  | 'slow-climber'
-  | 'mid-pushup'
-  | 'bicep-tricep-superset'
-  | 'reverse-plank'
-  | 'leg-flutter'
-  | 'tmj-relax'
-  | 'full-stretch'
+  | 'facial-morning-combo'
+  | 'temporalis-balance'
+  | 'chin-tuck-wall'
+  | 'wall-angel'
+  | 'eye-relax-reset'
+  | 'nasal-lip-posture'
+  | 'tempo-pushup'
+  | 'bottom-pushup-hold'
+  | 'isometric-prayer-press'
+  | 'towel-sliding-row'
+  | 'supine-floor-elbow-press'
+  | 'self-resisted-bicep-curl'
+  | 'hollow-body-hold'
   | 'kegel-hold'
-  | 'reverse-kegel'
-  | 'glute-bridge'
-  | 'towel-row'
-  | 'side-plank'
-  | 'dead-bug'
+  | 'reverse-kegel-breathing'
+  | 'pseudo-planche-lean'
+  | 'pike-isometric-hold'
+  | 'self-resisted-lateral-raise'
+  | 'prone-ytw-hold'
+  | 'self-resisted-hammer-hold'
+  | 'v-sit-isometric-hold'
+  | 'side-plank-hold'
+  | 'single-leg-glute-bridge'
+  | 'wall-sit-hold'
+  | 'hip-flexor-stretch'
+  | 'dead-bug-control'
+  | 'slow-pause-mountain-climber'
+  | 'mid-range-pushup-hold'
+  | 'self-resisted-bicep-tricep-superset'
+  | 'reverse-plank-hold'
+  | 'leg-hold-flutter-pulse'
   | 'split-squat'
-  | 'lateral-raise'
-  | 'posture-wall'
-  | 'neck-stretch'
-  | 'temple-massage'
-  | 'eye-relax';
+  | 'glute-bridge-hold'
+  | 'facial-evening-tmj'
+  | 'doorway-chest-stretch'
+  | 'facial-deep-combo'
+  | 'full-body-decompression-stretch';
+
+export interface BodyPositionGuide {
+  /** Head, neck and gaze position. */
+  head: string;
+  /** Torso, spine, pelvis/hip position and bracing. */
+  torso: string;
+  /** Arms, elbows, wrists and hands/fingers. */
+  arms: string;
+  /** Legs, knees, ankles and feet/toes. */
+  legs: string;
+}
+
+export interface CoachVoiceLines {
+  /** Spoken before/as the user enters the position — covers head, torso, arms and legs. */
+  setup: string;
+  /** Spoken when work begins — movement + breathing. */
+  action: string;
+  /** Spoken at the halfway mark of a hold. */
+  halfway: string;
+  /** Sweet, encouraging girlfriend-coach lines rotated across cues. */
+  cheers: string[];
+}
+
+export interface ExerciseCoaching {
+  bodyGuide: BodyPositionGuide;
+  voice: CoachVoiceLines;
+}
+
+export type ActiveWorkoutPhase = 'prepare' | 'work' | 'rest';
+
+/** Persisted snapshot of an in-progress workout so tab switches/reloads resume exactly. */
+export interface ActiveWorkoutCheckpoint {
+  dayId: DayId;
+  sessionType: SessionType;
+  targetDateKey?: string;
+  scheduleMode: ScheduleMode;
+  facialTightSide: FacialTightSide;
+  overloadBonusSeconds: number;
+  segmentId: string;
+  currentSegmentIndex: number;
+  phase: ActiveWorkoutPhase;
+  remainingSeconds: number;
+  phaseTotalSeconds: number;
+  elapsedWorkoutSeconds: number;
+  updatedAt: string;
+}
 
 export interface ExerciseItem {
   id: string;
@@ -175,6 +227,8 @@ export interface ShadowPtState {
   /** Personal profile used for BMI / protein targets. */
   heightCm: number;
   startWeightKg: number;
+  /** In-progress workout checkpoint (paused on leave; cleared on completion/restart). */
+  activeWorkout: ActiveWorkoutCheckpoint | null;
 }
 
 export type KnowledgeCategory =
