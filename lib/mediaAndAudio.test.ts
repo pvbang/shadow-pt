@@ -7,8 +7,14 @@ import { buildRightHandedBasis } from './pose3d';
 import { POSE_MEDIA } from './poseMedia';
 import { COACH_ALL_CLIP_PATHS, COACH_AUDIO_EXERCISES, hasExerciseAudio } from './coachAudioManifest';
 import { getCoachAudioPath, getPoseImagePath, withBasePath } from './assetPath';
-import { selectVietnameseFemaleVoice } from './audioEngine';
-import { sanitizeForVietnameseTts } from './exerciseCoaching';
+import { dispatchWorkoutCues, selectVietnameseFemaleVoice } from './audioEngine';
+import {
+  COACH_SYSTEM_SCRIPTS,
+  COMPLETE_SPEECH,
+  EXERCISE_COACHING,
+  RESUME_SPEECH,
+  sanitizeForVietnameseTts,
+} from './exerciseCoaching';
 import { WEEKLY_SCHEDULE } from './workoutData';
 import type { PoseKey } from './types';
 
@@ -117,5 +123,113 @@ test('buildRightHandedBasis always returns a strictly right-handed orthonormal f
   for (const [y, hint] of cases) {
     const b = buildRightHandedBasis(y, hint);
     assert.ok(b.det > 0.999, `Expected det=+1 for right-handed basis, got ${b.det}`);
+  }
+});
+
+test('all 40 pose media entries use verified real-human PT photos with valid panel labels', () => {
+  const entries = Object.values(POSE_MEDIA);
+  assert.equal(entries.length, 40);
+  for (const entry of entries) {
+    assert.equal(entry.kind, 'photo', `${entry.key} must use real-human PT photo`);
+    assert.ok(
+      entry.panelLabels.length >= 1 && entry.panelLabels.length <= 3,
+      `${entry.key} expected 1..3 panelLabels, got ${entry.panelLabels.length}`
+    );
+  }
+});
+
+test('all coach voice scripts avoid forbidden addressing and stay within non-cutoff word budgets', () => {
+  const checkText = (label: string, text: string, maxWords: number) => {
+    assert.doesNotMatch(text, /anh\s+thương/i, `${label} must not contain "anh thương"`);
+    assert.doesNotMatch(text, /anh\s+iu/i, `${label} must not contain "anh iu" (VieNeu G2P reads "ưu")`);
+    const words = sanitizeForVietnameseTts(text).split(/\s+/).filter(Boolean).length;
+    assert.ok(
+      words <= maxWords,
+      `${label} too long (${words} words > ${maxWords}): ${text}`
+    );
+  };
+
+  checkText('COMPLETE_SPEECH', COMPLETE_SPEECH, 34);
+  checkText('RESUME_SPEECH', RESUME_SPEECH, 20);
+  for (const [id, text] of Object.entries(COACH_SYSTEM_SCRIPTS)) {
+    checkText(`sys/${id}`, text, id === 'complete' ? 34 : 20);
+  }
+  for (const [exId, coaching] of Object.entries(EXERCISE_COACHING)) {
+    checkText(`ex/${exId}/setup`, coaching.voice.setup, 32);
+    checkText(`ex/${exId}/action`, coaching.voice.action, 20);
+    checkText(`ex/${exId}/halfway`, coaching.voice.halfway, 16);
+    coaching.voice.cheers.forEach((c, idx) => {
+      checkText(`ex/${exId}/cheer-${idx}`, c, 14);
+    });
+  }
+});
+
+test('short 5s rest / side-switch never piles setup or action clips into the rest window', () => {
+  const spoken: string[] = [];
+  const synth = {
+    cancel() {},
+    speak(u: { text: string }) {
+      spoken.push(u.text);
+    },
+    getVoices() {
+      return [{ lang: 'vi-VN' }];
+    },
+  };
+  class MockUtterance {
+    text: string;
+    lang = '';
+    rate = 1;
+    pitch = 1;
+    voice: unknown = null;
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+  const g = globalThis as Record<string, unknown>;
+  const prevWindow = g.window;
+  const prevUtterance = g.SpeechSynthesisUtterance;
+  g.window = { speechSynthesis: synth };
+  g.SpeechSynthesisUtterance = MockUtterance;
+  try {
+    const options = { soundEnabled: false, voiceEnabled: true };
+    // Short 5s rest before a NEW exercise must NOT read full setup during rest,
+    // so subsequent speak_prep still reads full setup cleanly into work.
+    dispatchWorkoutCues(
+      [
+        {
+          type: 'tone_rest',
+          fromExerciseId: 'facial-morning-combo',
+          nextLabel: 'Xoa ấm thái dương',
+          nextExerciseId: 'temporalis-balance',
+          nextExerciseName: 'Xoa ấm thái dương',
+          nextSetNumber: 1,
+          nextTotalSets: 4,
+          phaseSeconds: 5,
+        },
+      ],
+      options
+    );
+    dispatchWorkoutCues(
+      [
+        {
+          type: 'speak_prep',
+          exerciseId: 'temporalis-balance',
+          exerciseName: 'Xoa ấm thái dương',
+          hackCue: '',
+          setNumber: 1,
+          totalSets: 4,
+          phaseSeconds: 5,
+        },
+      ],
+      options
+    );
+    assert.equal(spoken.length, 2);
+    assert.ok(!spoken[0].includes(EXERCISE_COACHING['temporalis-balance'].voice.setup));
+    assert.ok(spoken[1].includes(EXERCISE_COACHING['temporalis-balance'].voice.setup));
+  } finally {
+    if (prevWindow === undefined) delete g.window;
+    else g.window = prevWindow;
+    if (prevUtterance === undefined) delete g.SpeechSynthesisUtterance;
+    else g.SpeechSynthesisUtterance = prevUtterance;
   }
 });

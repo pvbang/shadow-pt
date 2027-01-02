@@ -67,7 +67,7 @@ export function Pose3DModal({ exercise, onClose }: Pose3DModalProps) {
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Đóng mô hình 3D"
+            aria-label="Đóng hướng dẫn tư thế PT"
             className="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -79,7 +79,7 @@ export function Pose3DModal({ exercise, onClose }: Pose3DModalProps) {
             key={exercise.poseKey}
             poseKey={exercise.poseKey}
             side={exercise.perSide ? 'left' : null}
-            defaultMode="3d"
+            defaultMode="overview"
             allowModeToggle
             className="w-full h-80 sm:h-96"
           />

@@ -17,7 +17,6 @@ import type {
   ExerciseItem,
   FacialTightSide,
   NavTab,
-  PoseKey,
   ScheduleMode,
   SessionType,
   ShadowPtState,
@@ -41,7 +40,6 @@ import { ScheduleRoadmap } from './ScheduleRoadmap';
 import { ProgressSettings } from './ProgressSettings';
 import { KnowledgeHub } from './KnowledgeHub';
 import { VideoGuideModal } from './VideoGuideModal';
-import { Pose3DCanvas } from './Pose3DCanvas';
 
 const NAV_ITEMS: {
   id: NavTab;
@@ -70,32 +68,6 @@ export function ShadowPtApp() {
   const [videoModalExercise, setVideoModalExercise] =
     useState<ExerciseItem | null>(null);
   const handleCloseVideo = useCallback(() => setVideoModalExercise(null), []);
-
-  // Optional clean 3D studio snapshot hook (?capturePose=<key>&phase=0&yaw=...&pitch=...)
-  const [captureSpec, setCaptureSpec] = useState<{
-    poseKey: PoseKey;
-    phase: number;
-    yaw?: number;
-    pitch?: number;
-  } | null>(null);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const poseKey = params.get('capturePose') as PoseKey | null;
-    if (!poseKey) return;
-    const phase = Number(params.get('phase') ?? '0');
-    const yawRaw = params.get('yaw');
-    const pitchRaw = params.get('pitch');
-    queueMicrotask(() => {
-      setCaptureSpec({
-        poseKey,
-        phase: Number.isFinite(phase) ? phase : 0,
-        yaw: yawRaw !== null && Number.isFinite(Number(yawRaw)) ? Number(yawRaw) : undefined,
-        pitch: pitchRaw !== null && Number.isFinite(Number(pitchRaw)) ? Number(pitchRaw) : undefined,
-      });
-    });
-  }, []);
 
   // Hydrate persistent state and client time defaults asynchronously after mount
   useEffect(() => {
@@ -429,23 +401,6 @@ export function ShadowPtApp() {
     },
     [activeTab, appState.activeWorkout]
   );
-
-  if (captureSpec) {
-    return (
-      <div className="w-screen h-screen bg-[#09101C] overflow-hidden">
-        <Pose3DCanvas
-          key={`${captureSpec.poseKey}-${captureSpec.phase}-${captureSpec.yaw ?? 'd'}-${captureSpec.pitch ?? 'd'}`}
-          poseKey={captureSpec.poseKey}
-          initialPhaseIndex={captureSpec.phase}
-          initialYaw={captureSpec.yaw}
-          initialPitch={captureSpec.pitch}
-          autoPlay={false}
-          hideControls
-          className="w-full h-full rounded-none border-0"
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#090D16] text-slate-100 flex flex-col lg:flex-row">

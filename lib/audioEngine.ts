@@ -375,11 +375,15 @@ export function dispatchWorkoutCues(
             lastPrepExerciseId === ev.exerciseId &&
             Date.now() - lastPrepAt < 8000;
           lastPrepExerciseId = '';
+          const workSec = ev.phaseSeconds ?? 25;
+          const includeCheer = !followPrep && workSec >= 24;
           const clips = hasExerciseAudio(ev.exerciseId)
-            ? [
-                `ex/${ev.exerciseId}/action.mp3`,
-                `ex/${ev.exerciseId}/cheer-${cheerClipIndex(ev.setNumber - 1)}.mp3`,
-              ]
+            ? includeCheer
+              ? [
+                  `ex/${ev.exerciseId}/action.mp3`,
+                  `ex/${ev.exerciseId}/cheer-${cheerClipIndex(ev.setNumber - 1)}.mp3`,
+                ]
+              : [`ex/${ev.exerciseId}/action.mp3`]
             : [];
           playCoachSequence(clips, text, { interrupt: !followPrep });
         }
@@ -389,11 +393,15 @@ export function dispatchWorkoutCues(
         if (options.soundEnabled) playHalfwayBeep();
         if (options.voiceEnabled) {
           const text = buildHalfwaySpeech(ev.exerciseId, ev.setNumber);
+          const workSec = ev.phaseSeconds ?? 25;
+          const includeCheer = workSec >= 26;
           const clips = hasExerciseAudio(ev.exerciseId)
-            ? [
-                `ex/${ev.exerciseId}/halfway.mp3`,
-                `ex/${ev.exerciseId}/cheer-${cheerClipIndex(ev.setNumber + 1)}.mp3`,
-              ]
+            ? includeCheer
+              ? [
+                  `ex/${ev.exerciseId}/halfway.mp3`,
+                  `ex/${ev.exerciseId}/cheer-${cheerClipIndex(ev.setNumber + 1)}.mp3`,
+                ]
+              : [`ex/${ev.exerciseId}/halfway.mp3`]
             : [];
           playCoachSequence(clips, text, { interrupt: false });
         }
@@ -402,7 +410,9 @@ export function dispatchWorkoutCues(
         if (options.soundEnabled) playRestTone();
         const isNewExercise = ev.nextExerciseId !== ev.fromExerciseId;
         if (options.voiceEnabled) {
-          lastRestNextExerciseId = isNewExercise ? ev.nextExerciseId : '';
+          const restSec = ev.phaseSeconds ?? 20;
+          const canReadSetupInRest = isNewExercise && restSec >= 12;
+          lastRestNextExerciseId = canReadSetupInRest ? ev.nextExerciseId : '';
           lastRestAt = Date.now();
           const text = buildRestSpeech(
             ev.nextExerciseId,
@@ -410,21 +420,21 @@ export function dispatchWorkoutCues(
             ev.nextSide,
             ev.nextSetNumber,
             ev.nextTotalSets,
-            !isNewExercise
+            !canReadSetupInRest
           );
           let clips: string[] = [];
           if (hasExerciseAudio(ev.nextExerciseId)) {
-            clips = isNewExercise
-              ? [
-                  'sys/rest-next.mp3',
-                  ...sideClip(ev.nextSide),
-                  `ex/${ev.nextExerciseId}/setup.mp3`,
-                ]
-              : [
-                  'sys/rest-same.mp3',
-                  ...sideClip(ev.nextSide),
-                  `ex/${ev.nextExerciseId}/action.mp3`,
-                ];
+            if (canReadSetupInRest) {
+              clips = [
+                'sys/rest-next.mp3',
+                ...sideClip(ev.nextSide),
+                `ex/${ev.nextExerciseId}/setup.mp3`,
+              ];
+            } else if (isNewExercise) {
+              clips = ['sys/rest-next.mp3', ...sideClip(ev.nextSide)];
+            } else {
+              clips = ['sys/rest-same.mp3', ...sideClip(ev.nextSide)];
+            }
           }
           playCoachSequence(clips, text, { interrupt: true });
         }

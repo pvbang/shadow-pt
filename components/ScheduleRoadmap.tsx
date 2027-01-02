@@ -14,7 +14,7 @@ import {
   Target,
   ShieldCheck,
   CalendarCheck,
-  Box,
+  Eye,
 } from 'lucide-react';
 import type {
   DayId,
@@ -334,12 +334,17 @@ export function ScheduleRoadmap({
               className="rounded-2xl bg-[#111827] border border-[#1F2937] p-4 sm:p-6"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
-                {/* Static Real-PT / 3D Studio Guide Card (0 WebGL contexts on scrollable list) */}
+                {/* Static Real-PT Studio Guide Card */}
                 <div className="lg:col-span-4 space-y-2.5">
                   {(() => {
                     const media = getPoseMedia(ex.poseKey);
                     return (
-                      <div className="relative w-full aspect-[16/9] rounded-xl bg-[#0B1220] border border-[#1F2937] overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setModal3dExercise(ex)}
+                        aria-label={`Xem ảnh PT chi tiết: ${ex.nameVi}`}
+                        className="relative block w-full aspect-[16/9] rounded-xl bg-[#0B1220] border border-[#1F2937] hover:border-emerald-500/50 overflow-hidden transition-colors cursor-pointer text-left"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={media.imageUrl}
@@ -366,7 +371,7 @@ export function ScheduleRoadmap({
                             </div>
                           </div>
                         )}
-                      </div>
+                      </button>
                     );
                   })()}
                   <div className="grid grid-cols-2 gap-2">
@@ -376,8 +381,8 @@ export function ScheduleRoadmap({
                       data-testid={`open-3d-${ex.id}`}
                       className="min-h-[42px] px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Box className="w-3.5 h-3.5" />
-                      <span>Xoay 3D 360°</span>
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Xem chi tiết PT</span>
                     </button>
                     <button
                       type="button"

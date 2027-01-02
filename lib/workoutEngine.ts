@@ -21,8 +21,16 @@ export type WorkoutCueEvent =
       setNumber: number;
       totalSets: number;
       isDynamic?: boolean;
+      phaseSeconds?: number;
     }
-  | { type: 'beep_halfway'; exerciseId: string; exerciseName: string; setNumber: number; totalSets: number }
+  | {
+      type: 'beep_halfway';
+      exerciseId: string;
+      exerciseName: string;
+      setNumber: number;
+      totalSets: number;
+      phaseSeconds?: number;
+    }
   | {
       type: 'tone_rest';
       fromExerciseId: string;
@@ -32,6 +40,7 @@ export type WorkoutCueEvent =
       nextSide?: 'Trái' | 'Phải';
       nextSetNumber: number;
       nextTotalSets: number;
+      phaseSeconds?: number;
     }
   | {
       type: 'speak_prep';
@@ -41,6 +50,7 @@ export type WorkoutCueEvent =
       side?: 'Trái' | 'Phải';
       setNumber: number;
       totalSets: number;
+      phaseSeconds?: number;
     }
   | { type: 'fanfare_complete' };
 
@@ -86,6 +96,7 @@ function chimeStartEvent(segment: WorkoutSegment): WorkoutCueEvent {
     setNumber: segment.setNumber,
     totalSets: segment.totalSets,
     isDynamic: segment.exercise.method === 'dynamic',
+    phaseSeconds: segment.holdSeconds,
   };
 }
 
@@ -98,12 +109,14 @@ function speakPrepEvent(segment: WorkoutSegment): WorkoutCueEvent {
     side: segment.side,
     setNumber: segment.setNumber,
     totalSets: segment.totalSets,
+    phaseSeconds: PREPARE_SECONDS,
   };
 }
 
 function toneRestEvent(
   nextSegment: WorkoutSegment,
-  fromExerciseId: string
+  fromExerciseId: string,
+  restSeconds?: number
 ): WorkoutCueEvent {
   const nextLabel = nextSegment.side
     ? `${nextSegment.exercise.nameVi} (${formatSideLabel(nextSegment.exercise, nextSegment.side)} · Hiệp ${nextSegment.setNumber}/${nextSegment.totalSets})`
@@ -117,6 +130,7 @@ function toneRestEvent(
     nextSide: nextSegment.side,
     nextSetNumber: nextSegment.setNumber,
     nextTotalSets: nextSegment.totalSets,
+    phaseSeconds: restSeconds,
   };
 }
 
@@ -466,6 +480,7 @@ export function tickWorkoutSecond(
         exerciseName: current.exercise.nameVi,
         setNumber: current.setNumber,
         totalSets: current.totalSets,
+        phaseSeconds: state.phaseTotalSeconds,
       });
     }
 
@@ -517,7 +532,7 @@ export function tickWorkoutSecond(
 
     const nextSegment = state.segments[nextIndex];
 
-    events.push(toneRestEvent(nextSegment, current.exercise.id));
+    events.push(toneRestEvent(nextSegment, current.exercise.id, current.restSeconds));
     return {
       state: {
         ...state,

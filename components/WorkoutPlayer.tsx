@@ -969,15 +969,15 @@ export function WorkoutPlayer({
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold text-slate-200">
                       {isPreviewingNext
-                        ? 'Tư thế bài tiếp theo — xem Ảnh PT hoặc xoay 3D 360°'
-                        : 'Minh họa tư thế chuẩn — Ảnh PT & 3D xoay 360°'}
+                        ? 'Tư thế bài tiếp theo — Ảnh PT người thật từng bước'
+                        : 'Minh họa tư thế chuẩn — Ảnh PT người thật'}
                     </p>
                   </div>
                   <ExercisePoseViewer
                     key={`${focusExercise.poseKey}-${activeSide ?? 'both'}`}
                     poseKey={focusExercise.poseKey}
                     side={activeSide}
-                    defaultMode="3d"
+                    defaultMode="overview"
                     allowModeToggle
                     className="w-full h-80 sm:h-[22rem]"
                   />

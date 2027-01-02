@@ -1,22 +1,33 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
-import { Box, Image as ImageIcon, Maximize2, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Image as ImageIcon,
+  Layers,
+  Maximize2,
+  Pause,
+  Play,
+  X,
+} from 'lucide-react';
 import type { PoseKey } from '@/lib/types';
 import { getPoseMedia } from '@/lib/poseMedia';
-import { Pose3DCanvas } from './Pose3DCanvas';
 
-export type PoseViewMode = 'photo' | '3d';
+export type PoseViewMode = 'overview' | 'step' | 'photo' | '3d';
 
 export interface ExercisePoseViewerProps {
   poseKey: PoseKey;
   side?: 'left' | 'right' | null;
   className?: string;
   autoPlay?: boolean;
-  /** Default view mode: '3d' in WorkoutPlayer, 'photo' in ScheduleRoadmap cards. */
+  /** Default view mode: always real-human PT overview photo. */
   defaultMode?: PoseViewMode;
-  /** Show segmented toggle between Real PT Photo and 3D WebGL viewer. */
+  /** Show segmented toggle between full PT overview and zoomed step-by-step phase view. */
   allowModeToggle?: boolean;
+}
+
+function normalizeMode(mode: PoseViewMode, panelCount: number): 'overview' | 'step' {
+  if (mode === 'step' && panelCount >= 2) return 'step';
+  return 'overview';
 }
 
 export function ExercisePoseViewer({
@@ -24,80 +35,183 @@ export function ExercisePoseViewer({
   side = null,
   className = 'w-full h-72 sm:h-80',
   autoPlay = true,
-  defaultMode = '3d',
+  defaultMode = 'overview',
   allowModeToggle = true,
 }: ExercisePoseViewerProps) {
-  const [mode, setMode] = useState<PoseViewMode>(defaultMode);
-  const [webglFailed, setWebglFailed] = useState(false);
+  const media = getPoseMedia(poseKey);
+  const panelCount = Math.max(1, media.panelLabels.length);
+  const hasMultiplePanels = panelCount >= 2;
+
+  const [mode, setMode] = useState<'overview' | 'step'>(() =>
+    normalizeMode(defaultMode, panelCount)
+  );
+  const [activeStep, setActiveStep] = useState(0);
+  const [isStepping, setIsStepping] = useState(autoPlay);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
-  const media = getPoseMedia(poseKey);
-  const effectiveMode: PoseViewMode = webglFailed ? 'photo' : mode;
+  const effectiveMode: 'overview' | 'step' =
+    hasMultiplePanels && mode === 'step' ? 'step' : 'overview';
+  const safeStep = Math.min(activeStep, panelCount - 1);
 
-  const handleWebGLError = useCallback(() => {
-    setWebglFailed(true);
-    setMode('photo');
-  }, []);
+  useEffect(() => {
+    if (effectiveMode !== 'step' || !isStepping || !hasMultiplePanels) return;
+    const id = window.setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % panelCount);
+    }, 2400);
+    return () => window.clearInterval(id);
+  }, [effectiveMode, isStepping, hasMultiplePanels, panelCount]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen]);
 
   return (
-    <div className="space-y-2" data-testid="exercise-pose-viewer" data-mode={effectiveMode}>
-      {allowModeToggle && (
+    <div
+      className="space-y-2"
+      data-testid="exercise-pose-viewer"
+      data-mode={effectiveMode}
+    >
+      {allowModeToggle && hasMultiplePanels && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             role="group"
-            aria-label="Chọn chế độ xem tư thế"
+            aria-label="Chọn chế độ xem ảnh PT"
             className="inline-flex p-0.5 rounded-xl bg-[#090D16] border border-[#1F2937]"
           >
             <button
               type="button"
-              onClick={() => setMode('photo')}
-              aria-pressed={effectiveMode === 'photo'}
-              data-testid="pose-mode-photo"
+              onClick={() => setMode('overview')}
+              aria-pressed={effectiveMode === 'overview'}
+              data-testid="pose-mode-overview"
               className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                effectiveMode === 'photo'
+                effectiveMode === 'overview'
                   ? 'bg-emerald-500 text-[#090D16]'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
               <ImageIcon className="w-3.5 h-3.5" />
-              <span>{media.kind === 'photo' ? 'Ảnh PT thực tế' : 'Ảnh từng pha 3D'}</span>
+              <span>Ảnh PT toàn cảnh</span>
             </button>
             <button
               type="button"
               onClick={() => {
-                if (!webglFailed) setMode('3d');
+                setMode('step');
+                setActiveStep(0);
               }}
-              disabled={webglFailed}
-              aria-pressed={effectiveMode === '3d'}
-              data-testid="pose-mode-3d"
-              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 ${
-                effectiveMode === '3d'
+              aria-pressed={effectiveMode === 'step'}
+              data-testid="pose-mode-step"
+              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                effectiveMode === 'step'
                   ? 'bg-emerald-500 text-[#090D16]'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Box className="w-3.5 h-3.5" />
-              <span>3D xoay 360°</span>
+              <Layers className="w-3.5 h-3.5" />
+              <span>Phóng to từng pha</span>
             </button>
           </div>
           <span className="text-[11px] text-slate-400">
-            {effectiveMode === '3d'
-              ? 'Kéo để xoay 360° · bấm Pha để dừng xem từng bước'
-              : media.kind === 'photo'
-              ? 'Ảnh PT người thật từng bước · bấm để phóng to'
-              : 'Ảnh 3D studio từng pha · bấm để phóng to'}
+            {effectiveMode === 'step'
+              ? 'Xem cận cảnh từng pha động tác · bấm Pha để dừng'
+              : 'Ảnh PT người thật · bấm vào ảnh để phóng to'}
           </span>
         </div>
       )}
 
-      {effectiveMode === '3d' ? (
-        <Pose3DCanvas
-          poseKey={poseKey}
-          side={side}
-          className={className}
-          autoPlay={autoPlay}
-          onWebGLError={handleWebGLError}
-        />
+      {effectiveMode === 'step' && hasMultiplePanels ? (
+        <div
+          className={`relative rounded-xl bg-[#0B1220] border border-[#1F2937] overflow-hidden ${className}`}
+          data-testid="pose-step-view"
+        >
+          {/* Zoomed single-panel viewport: exact native 16:9 math so zero clipping or bleed on any viewport */}
+          <div className="w-full h-full flex items-center justify-center bg-[#0B1220]">
+            <div
+              className="h-full max-w-full overflow-hidden"
+              style={{ aspectRatio: `${16 / panelCount} / 9` }}
+            >
+              <div
+                className="h-full transition-transform duration-500 ease-out"
+                style={{
+                  width: `${panelCount * 100}%`,
+                  transform: `translateX(-${(safeStep * 100) / panelCount}%)`,
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={media.imageUrl}
+                  alt={`${media.altVi} — ${media.panelLabels[safeStep] ?? ''}`}
+                  className="w-full h-full block"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Side indicator when unilateral */}
+          {side && (
+            <div className="pointer-events-none absolute left-2.5 top-2.5 rounded-lg bg-[#070B12]/85 border border-amber-500/40 px-2 py-0.5 text-[10px] font-bold text-amber-300 backdrop-blur">
+              Bên {side === 'left' ? 'Trái' : 'Phải'}
+            </div>
+          )}
+
+          {/* Top-right controls: Play/Pause auto-step + Fullscreen Lightbox */}
+          <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsStepping((p) => !p)}
+              aria-label={isStepping ? 'Tạm dừng tự chuyển pha' : 'Tự động chuyển pha'}
+              title={isStepping ? 'Tạm dừng' : 'Tự chuyển pha'}
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#070B12]/85 border border-slate-700/70 text-emerald-300 hover:text-white hover:border-emerald-400/60 transition-colors cursor-pointer"
+            >
+              {isStepping ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              aria-label="Phóng to ảnh hướng dẫn PT"
+              title="Phóng to ảnh"
+              data-testid="pose-lightbox-open"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#070B12]/85 border border-slate-700/70 text-slate-200 hover:text-white hover:border-emerald-400/60 transition-colors cursor-pointer"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Bottom step selector + active caption */}
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#070B12]/95 via-[#070B12]/80 to-transparent px-3 pb-2.5 pt-7 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-emerald-200 truncate">
+                {media.panelLabels[safeStep]}
+              </span>
+              <div className="inline-flex items-center gap-1">
+                {media.panelLabels.map((lbl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setIsStepping(false);
+                      setActiveStep(idx);
+                    }}
+                    data-testid={`pose-step-btn-${idx + 1}`}
+                    aria-pressed={safeStep === idx}
+                    title={lbl}
+                    className={`min-h-[28px] px-2.5 py-0.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      safeStep === idx
+                        ? 'bg-amber-400 text-[#090D16]'
+                        : 'bg-[#090D16]/85 border border-slate-700 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Pha {idx + 1}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       ) : (
         <div
           className={`relative rounded-xl bg-[#0B1220] border border-[#1F2937] overflow-hidden group ${className}`}
@@ -108,7 +222,8 @@ export function ExercisePoseViewer({
             src={media.imageUrl}
             alt={media.altVi}
             loading="lazy"
-            className="w-full h-full object-contain bg-[#0B1220]"
+            onClick={() => setLightboxOpen(true)}
+            className="w-full h-full object-contain bg-[#0B1220] cursor-zoom-in"
           />
 
           {/* Step/Panel Badges */}
@@ -145,6 +260,7 @@ export function ExercisePoseViewer({
             onClick={() => setLightboxOpen(true)}
             aria-label="Phóng to ảnh hướng dẫn PT"
             title="Phóng to ảnh"
+            data-testid="pose-lightbox-open"
             className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#070B12]/85 border border-slate-700/70 text-slate-200 hover:text-white hover:border-emerald-400/60 transition-colors cursor-pointer"
           >
             <Maximize2 className="h-3.5 w-3.5" />
@@ -159,6 +275,7 @@ export function ExercisePoseViewer({
           role="dialog"
           aria-modal="true"
           aria-label={media.altVi}
+          data-testid="pose-lightbox"
           onClick={() => setLightboxOpen(false)}
         >
           <div
@@ -181,7 +298,7 @@ export function ExercisePoseViewer({
             />
             <div className="px-4 py-3 border-t border-[#1F2937] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
               <span>{media.altVi}</span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {media.panelLabels.map((lbl, idx) => (
                   <span
                     key={idx}

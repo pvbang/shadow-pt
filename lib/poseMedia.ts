@@ -3,32 +3,15 @@ import { getPoseImagePath } from './assetPath';
 
 export interface PoseMediaEntry {
   key: PoseKey;
-  /** 'photo' = photorealistic real-PT studio photo; 'studio3d' = multi-phase Blender-style 3D studio render. */
-  kind: 'photo' | 'studio3d';
+  /** All 40 exercises use verified real-human PT studio photographs. */
+  kind: 'photo';
   /** Vietnamese alt description for screen readers and image fallback. */
   altVi: string;
-  /** Short labels matching the multi-panel studio PT image. */
+  /** Short labels matching the multi-panel (or single-panel) studio PT image. */
   panelLabels: string[];
   /** True for face/neck/eye close-up portrait framing. */
   isCloseUp?: boolean;
 }
-
-const REAL_PHOTO_KEYS = new Set<PoseKey>([
-  'stomach-vacuum',
-  'rkc-plank',
-  'leg-hold-45',
-  'facial-morning-combo',
-  'temporalis-balance',
-  'chin-tuck-wall',
-  'wall-angel',
-  'eye-relax-reset',
-  'nasal-lip-posture',
-  'mid-range-pushup-hold',
-  'hollow-body-hold',
-  'self-resisted-bicep-curl',
-  'facial-evening-tmj',
-  'facial-deep-combo',
-]);
 
 type RawPoseMediaEntry = Omit<PoseMediaEntry, 'kind'>;
 
@@ -91,17 +74,17 @@ const RAW_POSE_MEDIA: Record<PoseKey, RawPoseMediaEntry> = {
   'bottom-pushup-hold': {
     key: 'bottom-pushup-hold',
     altVi: 'PT hướng dẫn giữ chống đẩy cách sàn 3cm: khuỷu chếch 45 độ, thân thẳng cứng',
-    panelLabels: ['Góc ngang 3cm', 'Góc trước khuỷu 45°'],
+    panelLabels: ['Góc ngang cách sàn 3cm', 'Góc 3/4 khuỷu 45°'],
   },
   'isometric-prayer-press': {
     key: 'isometric-prayer-press',
     altVi: 'PT hướng dẫn ép gốc lòng bàn tay trước ngực gồng cơ ngực tối đa, vai hạ thấp',
-    panelLabels: ['Góc chính diện', 'Góc ngang cẳng tay'],
+    panelLabels: ['1. Chắp tay trước ngực', '2. Ép mạnh siết ngực'],
   },
   'towel-sliding-row': {
     key: 'towel-sliding-row',
     altVi: 'PT hướng dẫn kéo khăn trượt sàn Towel Sliding Row: duỗi tay trước rồi kéo khuỷu về eo',
-    panelLabels: ['1. Duỗi tay trên khăn', '2. Kéo về eo ép bả vai'],
+    panelLabels: ['Duỗi tay trượt sàn → kéo khuỷu về eo ép bả vai'],
   },
   'supine-floor-elbow-press': {
     key: 'supine-floor-elbow-press',
@@ -121,7 +104,7 @@ const RAW_POSE_MEDIA: Record<PoseKey, RawPoseMediaEntry> = {
   'kegel-hold': {
     key: 'kegel-hold',
     altVi: 'PT hướng dẫn nằm ngửa co gối giữ cơ sàn chậu Kegel, mông đùi thả lỏng',
-    panelLabels: ['Tư thế nằm co gối', 'Cảm nhận bụng mềm'],
+    panelLabels: ['1. Nằm ngửa co gối thả lỏng', '2. Bụng mềm, chỉ siết sàn chậu'],
   },
   'reverse-kegel-breathing': {
     key: 'reverse-kegel-breathing',
@@ -131,37 +114,37 @@ const RAW_POSE_MEDIA: Record<PoseKey, RawPoseMediaEntry> = {
   'pseudo-planche-lean': {
     key: 'pseudo-planche-lean',
     altVi: 'PT hướng dẫn Pseudo-Planche Lean: ngón tay xoay chếch 45 độ, khóa khuỷu đổ vai vượt cổ tay',
-    panelLabels: ['1. Plank chuẩn bị', '2. Đổ vai vượt cổ tay'],
+    panelLabels: ['Khóa thẳng khuỷu · đổ vai vượt cổ tay · thân phẳng'],
   },
   'pike-isometric-hold': {
     key: 'pike-isometric-hold',
     altVi: 'PT hướng dẫn giữ tĩnh chữ V ngược Pike Hold: đẩy hông cao, gập nhẹ khuỷu dồn lực xuống vai',
-    panelLabels: ['1. Chữ V ngược', '2. Hạ đỉnh đầu gần sàn'],
+    panelLabels: ['1. Chữ V ngược hông cao', '2. Gập khuỷu dồn lực vai'],
   },
   'self-resisted-lateral-raise': {
     key: 'self-resisted-lateral-raise',
-    altVi: 'PT hướng dẫn tự kháng lực dang tay ngang vai giữa: cánh tay ngang vai, tay kia giữ đối trọng',
-    panelLabels: ['Góc chính diện', 'Góc 3/4 vai hạ'],
+    altVi: 'PT hướng dẫn gồng tĩnh cơ vai giữa: khuỷu tay 90 độ đẩy ngang, vai hạ thấp không nhún',
+    panelLabels: ['Gồng đẩy ngang vai giữa · giữ vai hạ thấp không nhún'],
   },
   'prone-ytw-hold': {
     key: 'prone-ytw-hold',
     altVi: 'PT hướng dẫn nằm sấp giữ tay chữ Y, chữ T và chữ W siết lưng trên và vai sau',
-    panelLabels: ['1. Chữ Y', '2. Chữ T', '3. Chữ W'],
+    panelLabels: ['1. Chữ Y (ngón cái lên)', '2. Chữ T (dang ngang)', '3. Chữ W (ép bả vai)'],
   },
   'self-resisted-hammer-hold': {
     key: 'self-resisted-hammer-hold',
     altVi: 'PT hướng dẫn tự kháng lực nắm kiểu búa Hammer Hold: ngón cái hướng lên, tay kia đè cổ tay',
-    panelLabels: ['Góc chính diện', 'Góc ngang nắm búa'],
+    panelLabels: ['1. Gập 90° nắm búa (ngón cái lên)', '2. Tay kia chụp trên đè ngược'],
   },
   'v-sit-isometric-hold': {
     key: 'v-sit-isometric-hold',
     altVi: 'PT hướng dẫn giữ bụng chữ V (V-Sit): ngả lưng thẳng 45 độ, chân duỗi nâng chữ V, tay song song sàn',
-    panelLabels: ['Góc ngang chữ V', 'Góc 3/4 mở ngực'],
+    panelLabels: ['Góc 3/4 nâng chữ V', 'Góc ngang giữ thăng bằng'],
   },
   'side-plank-hold': {
     key: 'side-plank-hold',
     altVi: 'PT hướng dẫn Plank nghiêng siết eo: cẳng tay vuông góc thân, đầu vai hông chân thẳng hàng',
-    panelLabels: ['Góc chính diện', 'Góc 3/4 nâng hông'],
+    panelLabels: ['1. Nằm nghiêng chuẩn bị', '2. Nâng hông thẳng hàng'],
   },
   'single-leg-glute-bridge': {
     key: 'single-leg-glute-bridge',
@@ -171,7 +154,7 @@ const RAW_POSE_MEDIA: Record<PoseKey, RawPoseMediaEntry> = {
   'wall-sit-hold': {
     key: 'wall-sit-hold',
     altVi: 'PT hướng dẫn ngồi dựa tường Wall Sit: lưng áp sát tường, gối gập 90 độ, đùi song song sàn',
-    panelLabels: ['Góc ngang 90°', 'Góc trước 3/4'],
+    panelLabels: ['Lưng áp sát tường · đùi song song sàn 90° · không chống tay lên gối'],
   },
   'hip-flexor-stretch': {
     key: 'hip-flexor-stretch',
@@ -201,22 +184,22 @@ const RAW_POSE_MEDIA: Record<PoseKey, RawPoseMediaEntry> = {
   'reverse-plank-hold': {
     key: 'reverse-plank-hold',
     altVi: 'PT hướng dẫn Plank ngược: tay đặt sau hông, đẩy hông cao thẳng từ vai đến gót chân',
-    panelLabels: ['1. Ngồi chuẩn bị', '2. Đẩy hông thẳng hàng'],
+    panelLabels: ['Góc ngang thẳng trục', 'Góc chéo khóa khuỷu nâng hông'],
   },
   'leg-hold-flutter-pulse': {
     key: 'leg-hold-flutter-pulse',
     altVi: 'PT hướng dẫn nằm giữ chân 45 độ kết hợp nhịp chân nhỏ đều, thắt lưng dán chặt sàn',
-    panelLabels: ['1. Nhịp chân trái cao', '2. Đổi nhịp nhỏ 5–10cm'],
+    panelLabels: ['1. Nhịp chân trái cao', '2. Đổi nhịp nhỏ đều'],
   },
   'split-squat': {
     key: 'split-squat',
     altVi: 'PT hướng dẫn Split Squat chùng chân tách: hạ thẳng như thang máy, gối trước 90 độ',
-    panelLabels: ['1. Đứng tách chân', '2. Hạ gối sau gần sàn'],
+    panelLabels: ['1. Đứng tách chân', '2. Hạ thẳng gối 90°'],
   },
   'glute-bridge-hold': {
     key: 'glute-bridge-hold',
     altVi: 'PT hướng dẫn cầu mông tĩnh Glute Bridge Hold: đạp hai gót đẩy hông thẳng hàng vai hông gối',
-    panelLabels: ['Góc ngang thẳng hàng', 'Góc 3/4 siết mông'],
+    panelLabels: ['1. Nằm ngửa co gối', '2. Đẩy hông thẳng hàng'],
   },
   'facial-evening-tmj': {
     key: 'facial-evening-tmj',
@@ -227,7 +210,7 @@ const RAW_POSE_MEDIA: Record<PoseKey, RawPoseMediaEntry> = {
   'doorway-chest-stretch': {
     key: 'doorway-chest-stretch',
     altVi: 'PT hướng dẫn giãn cơ ngực khung cửa: đặt cẳng tay góc 90 độ ngang vai, bước chân xoay mở ngực',
-    panelLabels: ['1. Đặt tay khung cửa', '2. Bước nhẹ mở ngực'],
+    panelLabels: ['Đặt cẳng tay 90° ngang vai trên khung cửa · bước nhẹ mở ngực'],
   },
   'facial-deep-combo': {
     key: 'facial-deep-combo',
@@ -248,7 +231,7 @@ export const POSE_MEDIA: Record<PoseKey, PoseMediaEntry> = Object.fromEntries(
       key,
       {
         ...entry,
-        kind: REAL_PHOTO_KEYS.has(key) ? 'photo' : 'studio3d',
+        kind: 'photo' as const,
       },
     ]
   )
